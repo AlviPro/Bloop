@@ -1,0 +1,212 @@
+#include "Ile.h"
+#include <KWindowEffects>
+#include <QClipboard>
+#include <QCoreApplication>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFile>
+#include <QGuiApplication>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QPainterPath>
+#include <QProcess>
+#include <QRegion>
+#include <QSaveFile>
+#include <QScreen>
+#include <QSettings>
+#include <QStandardPaths>
+#include <QUrl>
+#include <climits>
+
+static QRegion arrondi(const QRectF &r, qreal rayon)
+{
+    QPainterPath p;
+    p.addRoundedRect(r, rayon, rayon);
+    return QRegion(p.toFillPolygon().toPolygon());
+}
+
+void Ile::zone(QQuickWindow *f, qreal x, qreal y, qreal l, qreal h, qreal rayon)
+{
+    if (!f || l < 1 || h < 1)
+        return;
+    // La zone cliquable déborde un peu pour que la languette au repos reste facile à viser.
+    f->setMask(QRect(qFloor(x) - 6, 0, qCeil(l) + 12, qCeil(y + h) + 6));
+    KWindowEffects::enableBlurBehind(f, true, arrondi(QRectF(x + 1, y + 1, l - 2, h - 2), qMax(0., rayon - 1)));
+}
+
+// Écran prioritaire selon Plasma ; Qt sous Wayland n'en connaît pas toujours l'ordre.
+static QScreen *ecranPrincipal()
+{
+    QFile f(QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/kwinoutputconfig.json");
+    if (f.open(QIODevice::ReadOnly)) {
+        QStringList noms; // index de sortie → connecteur
+        QJsonArray configs;
+        for (const QJsonValue &bloc : QJsonDocument::fromJson(f.readAll()).array()) {
+            if (bloc["name"].toString() == "outputs")
+                for (const QJsonValue &o : bloc["data"].toArray())
+                    noms << o["connectorName"].toString();
+            else if (bloc["name"].toString() == "setups")
+                configs = bloc["data"].toArray();
+        }
+        const auto ecrans = QGuiApplication::screens();
+        for (const QJsonValue &c : std::as_const(configs)) {
+            QStringList actifs;
+            QString premier;
+            int mini = INT_MAX; // KWin numérote selon les cas à partir de 0 ou de 1
+            for (const QJsonValue &o : c["outputs"].toArray()) {
+                if (!o["enabled"].toBool())
+                    continue;
+                const QString nom = noms.value(o["outputIndex"].toInt(-1));
+                actifs << nom;
+                if (const int rang = o["priority"].toInt(INT_MAX); rang < mini) {
+                    mini = rang;
+                    premier = nom;
+                }
+            }
+            // Seule la disposition qui correspond aux écrans branchés compte.
+            if (actifs.size() != ecrans.size()
+                || !std::all_of(ecrans.begin(), ecrans.end(), [&](QScreen *e) { return actifs.contains(e->name()); }))
+                continue;
+            for (QScreen *e : ecrans)
+                if (e->name() == premier)
+                    return e;
+        }
+    }
+    return QGuiApplication::primaryScreen();
+}
+
+void Ile::afficher(QQuickWindow *f)
+{
+    m_fenetre = f;
+    m_replacer.setSingleShot(true);
+    m_replacer.setInterval(1500); // laisser KWin finir de réorganiser les écrans
+    connect(&m_replacer, &QTimer::timeout, this, &Ile::placer);
+    auto plusTard = [this] { m_replacer.start(); };
+    connect(qGuiApp, &QGuiApplication::screenAdded, this, plusTard);
+    connect(qGuiApp, &QGuiApplication::screenRemoved, this, [this, plusTard](QScreen *parti) {
+        if (parti == m_ecran) {
+            m_ecran = nullptr;
+            emit ecranChange();
+        }
+        plusTard();
+    });
+    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, plusTard);
+    placer();
+}
+
+void Ile::placer()
+{
+    if (!m_fenetre)
+        return;
+    QScreen *e = ecranPrincipal();
+    if (m_fenetre->isVisible() && m_ecran == e && m_fenetre->screen() == e)
+        return;
+    m_fenetre->hide(); // une surface « layer-shell » ne change pas d'écran une fois affichée
+    m_ecran = e;
+    emit ecranChange(); // LayerShellQt a sa propre propriété « screen », liée dans Main.qml
+    m_fenetre->setScreen(e);
+    m_fenetre->show();
+}
+
+void Ile::ouvrirLien(const QString &lien)
+{
+    const QUrl u(lien);
+    if (u.scheme() == "https" || u.scheme() == "http")
+        QDesktopServices::openUrl(u);
+}
+
+bool Ile::dehors(const QString &site)
+{
+    return QSettings("ondine", "ondine").value("navigateur/" + site, false).toBool();
+}
+
+void Ile::setDehors(const QString &site, bool oui)
+{
+    QSettings r("ondine", "ondine");
+    r.setValue("navigateur/" + site, oui);
+    r.sync();
+    emit dehorsChange();
+}
+
+QString Ile::pressePapiers() const { return QGuiApplication::clipboard()->text().trimmed(); }
+
+// Commande du navigateur par défaut, s'il sait ouvrir une fenêtre sans onglets (famille Chromium).
+static QStringList commandeFenetre()
+{
+    QProcess p;
+    p.start("xdg-settings", {"get", "default-web-browser"});
+    if (!p.waitForFinished(3000))
+        return {};
+    const QString nom = QString::fromUtf8(p.readAllStandardOutput()).trimmed();
+    const QString chemin = nom.isEmpty() ? QString() : QStandardPaths::locate(QStandardPaths::ApplicationsLocation, nom);
+    QFile f(chemin);
+    if (chemin.isEmpty() || !f.open(QIODevice::ReadOnly))
+        return {};
+    for (const QString &l : QString::fromUtf8(f.readAll()).split('\n')) {
+        if (!l.startsWith("Exec="))
+            continue;
+        QStringList cmd = QProcess::splitCommand(l.mid(5));
+        cmd.removeIf([](const QString &a) { return a.startsWith('%') || a.startsWith("@@"); });
+        static const QStringList famille{"chrome", "chromium", "brave", "edge", "vivaldi"};
+        const bool connu = std::any_of(famille.begin(), famille.end(), [&](const QString &n) { return l.contains(n, Qt::CaseInsensitive); });
+        return connu ? cmd : QStringList(); // seule la première ligne Exec est l'action principale
+    }
+    return {};
+}
+
+void Ile::ouvrirFenetre(const QUrl &adresse)
+{
+    QStringList cmd = commandeFenetre();
+    if (!cmd.isEmpty()) {
+        const QString exe = cmd.takeFirst();
+        if (QProcess::startDetached(exe, cmd << "--app=" + adresse.toString()))
+            return;
+    }
+    ouvrirLien(adresse.toString());
+}
+
+// Les essais automatiques remplacent les sites par une page locale.
+static QUrl adresse(const char *variable, const char *site)
+{
+    if (qEnvironmentVariableIsSet("ONDINE_ESSAI") && qEnvironmentVariableIsSet(variable))
+        return QUrl(qEnvironmentVariable(variable));
+    return QUrl(QString::fromLatin1(site));
+}
+
+QUrl Ile::adresseMuse() const { return adresse("ONDINE_MUSE_URL", "https://muse.ai/"); }
+QUrl Ile::adresseClaude() const { return adresse("ONDINE_CLAUDE_URL", "https://claude.ai/"); }
+
+QUrl Ile::adresseAutre(const QString &site) const { return adresse("ONDINE_AUTRE_URL", site.toLatin1().constData()); }
+
+void Ile::ecrireEssai(const QString &chemin, const QString &texte)
+{
+    QFile f(chemin);
+    if (qEnvironmentVariableIsSet("ONDINE_ESSAI") && f.open(QIODevice::WriteOnly))
+        f.write(texte.toUtf8());
+}
+
+static QString fichierAuto()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/ondine.desktop";
+}
+
+bool Ile::demarrageAuto() const { return QFile::exists(fichierAuto()); }
+
+void Ile::setDemarrageAuto(bool oui)
+{
+    if (oui == demarrageAuto())
+        return;
+    if (oui) {
+        QDir().mkpath(QFileInfo(fichierAuto()).path());
+        QSaveFile f(fichierAuto());
+        if (f.open(QIODevice::WriteOnly)) {
+            f.write("[Desktop Entry]\nType=Application\nName=Ondine\nIcon=ondine\nExec=\""
+                    + QCoreApplication::applicationFilePath().toUtf8() + "\"\nX-KDE-autostart-phase=2\n");
+            f.commit();
+        }
+    } else {
+        QFile::remove(fichierAuto());
+    }
+    emit demarrageAutoChange();
+}

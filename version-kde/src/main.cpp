@@ -1,0 +1,139 @@
+#include "Agents.h"
+#include "Commun.h"
+#include "Ile.h"
+#include "Integrations.h"
+#include "Theme.h"
+#include <QAction>
+#include <QApplication>
+#include <QJsonDocument>
+#include <QLibrary>
+#include <QLocalSocket>
+#include <QMenu>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QQmlApplicationEngine>
+#include <QQmlContext>
+#include <QQmlNetworkAccessManagerFactory>
+#include <QQuickStyle>
+#include <QQuickWindow>
+#include <QSystemTrayIcon>
+#include <cstdio>
+
+// Seules les vues web ont besoin du réseau : on le coupe pour le reste de l'interface.
+class SansReseau : public QNetworkAccessManager
+{
+public:
+    using QNetworkAccessManager::QNetworkAccessManager;
+protected:
+    QNetworkReply *createRequest(Operation, const QNetworkRequest &, QIODevice *) override
+    {
+        return QNetworkAccessManager::createRequest(GetOperation, QNetworkRequest(QUrl("data:,")), nullptr);
+    }
+};
+class UsineSansReseau : public QQmlNetworkAccessManagerFactory
+{
+public:
+    QNetworkAccessManager *create(QObject *parent) override { return new SansReseau(parent); }
+};
+
+int main(int argc, char **argv)
+{
+    // QtWebEngine doit être initialisé avant QApplication. Appel par nom : le paquet de développement
+    // de QtWebEngine n'est pas nécessaire pour compiler, seul le module QML l'est pour s'exécuter.
+    QLibrary web("Qt6WebEngineQuick", 6);
+    if (auto init = reinterpret_cast<void (*)()>(web.resolve("_ZN16QtWebEngineQuick10initializeEv")))
+        init();
+
+    QApplication app(argc, argv);
+    app.setApplicationName("ondine");
+    app.setApplicationDisplayName("Ondine");
+    app.setApplicationVersion("0.1.0");
+    app.setDesktopFileName("ondine");
+    app.setQuitOnLastWindowClosed(false);
+    app.setWindowIcon(QIcon(":/donnees/ondine.svg"));
+
+    const QString mot = app.arguments().value(1);
+    if (mot == "--help" || mot == "-h") {
+        std::puts("ondine [ouvrir|fermer|basculer|quitter]\nSans argument : démarre Ondine, ou l'ouvre si elle tourne déjà.");
+        return 0;
+    }
+    {
+        QLocalSocket s;
+        s.connectToServer(cheminSocket());
+        if (s.waitForConnected(300)) {
+            s.write(QJsonDocument(QJsonObject{{"commande", mot.isEmpty() ? "ouvrir" : mot}}).toJson(QJsonDocument::Compact) + '\n');
+            s.waitForBytesWritten(1000);
+            return 0;
+        }
+        if (mot == "fermer" || mot == "quitter")
+            return 0;
+    }
+
+    Theme theme;
+    Agents agents;
+    Integrations integrations;
+    Ile ile;
+    QString erreur;
+    if (!agents.ecouter(&erreur))
+        qWarning("Ondine : suivi des agents indisponible (%s)", qPrintable(erreur));
+
+    QQuickStyle::setStyle("Basic");
+    QQuickWindow::setDefaultAlphaBuffer(true);
+    UsineSansReseau usine;
+    QQmlApplicationEngine moteur;
+    moteur.setNetworkAccessManagerFactory(&usine);
+    QQmlContext *c = moteur.rootContext();
+    c->setContextProperty("Theme", &theme);
+    c->setContextProperty("Agents", &agents);
+    c->setContextProperty("Integrations", &integrations);
+    c->setContextProperty("Ile", &ile);
+    moteur.loadFromModule("Ondine", "Main");
+    if (moteur.rootObjects().isEmpty())
+        return 1;
+    auto *fenetre = qobject_cast<QQuickWindow *>(moteur.rootObjects().first());
+
+    QObject::connect(&agents, &Agents::commande, &ile, [&](const QJsonObject &o) {
+        const QString q = o["commande"].toString();
+        if (q == "ouvrir")
+            emit ile.demandeOuverture(o["page"].toString());
+        else if (q == "fermer")
+            emit ile.demandeFermeture();
+        else if (q == "basculer")
+            emit ile.demandeBascule();
+        else if (q == "quitter")
+            app.quit();
+        else if (qEnvironmentVariableIsSet("ONDINE_ESSAI")) { // pilotage par tests/essai.py
+            if (q == "capture")
+                fenetre->grabWindow().save(o["chemin"].toString());
+            else if (q == "js")
+                emit ile.essaiPage(o["site"].toString("muse"), o["js"].toString(), o["sortie"].toString());
+            else if (q == "repondre")
+                agents.repondre(agents.demande()["id"].toString(), o["option"].toString());
+            else if (q == "dehors")
+                ile.setDehors(o["site"].toString(), o["oui"].toBool());
+            else if (q == "autre")
+                emit ile.essaiAutre(o["cle"].toString());
+            else if (q == "fenetre")
+                ile.ouvrirFenetre(ile.adresseClaude());
+            else if (q == "suivi")
+                integrations.basculer(o["agent"].toString(), o["oui"].toBool());
+        }
+    });
+
+    QMenu menu;
+    menu.addAction("Muse", &ile, [&] { emit ile.demandeOuverture("muse"); });
+    menu.addAction("Claude", &ile, [&] { emit ile.demandeOuverture("claude"); });
+    menu.addAction("Autres IA", &ile, [&] { emit ile.demandeOuverture("autres"); });
+    menu.addAction("Réglages", &ile, [&] { emit ile.demandeOuverture("reglages"); });
+    menu.addSeparator();
+    menu.addAction("Quitter", &app, &QApplication::quit);
+    QSystemTrayIcon plateau(QIcon::fromTheme("ondine", app.windowIcon()));
+    plateau.setToolTip("Ondine");
+    plateau.setContextMenu(&menu);
+    QObject::connect(&plateau, &QSystemTrayIcon::activated, &ile, [&](QSystemTrayIcon::ActivationReason r) {
+        if (r == QSystemTrayIcon::Trigger)
+            emit ile.demandeBascule();
+    });
+    plateau.show();
+    return app.exec();
+}

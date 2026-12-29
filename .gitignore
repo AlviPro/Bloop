@@ -1,0 +1,5 @@
+node_modules/
+# Trop lourds pour un dépôt : à joindre à une « Release » GitHub.
+installeurs/*
+!installeurs/LISEZMOI.md
+version-kde/build/

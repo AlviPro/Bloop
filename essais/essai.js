@@ -1,0 +1,113 @@
+'use strict'
+// Essais de bout en bout, avec un profil jetable et une page locale à la place des sites.
+//   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless)
+//   ONDINE_CAPTURES=dossier npm test  enregistre aussi des images de l'interface
+const http = require('http'), fs = require('fs'), os = require('os'), path = require('path')
+const { app, screen } = require('electron')
+const T = fs.mkdtempSync(path.join(os.tmpdir(), 'ondine-essai-'))
+app.setPath('appData', T); app.setPath('userData', path.join(T, 'Ondine'))
+const CAP = process.env.ONDINE_CAPTURES
+const pause = ms => new Promise(ok => setTimeout(ok, ms))
+let rates = 0
+const ok = (nom, vrai, vu = '') => { rates += !vrai; console.log((vrai ? 'ok    ' : 'ÉCHEC ') + nom + (vrai ? '' : ' → ' + JSON.stringify(vu))) }
+const serveur = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end('<title>Local</title><body style="font:18px sans-serif;padding:40px">Page d’essai</body>') })
+const fin = code => { serveur.close(); app.exit(code) }
+setTimeout(() => { console.log('ÉCHEC délai dépassé'); fin(1) }, 60000)
+
+serveur.listen(0, '127.0.0.1', async () => {
+  process.env.ONDINE_ADRESSE_ESSAI = `http://127.0.0.1:${serveur.address().port}/`
+  const o = require('../src/principal.js')
+  try {
+    await app.whenReady()
+    await attendre(() => o.fenetre() && o.etat.forme === 'panneau')
+    const w = o.fenetre().webContents
+    const erreurs = []
+    w.on('console-message', m => { if (m.level === 'error' || m.level === 'warning') erreurs.push(m.message) })
+    const ui = code => w.executeJavaScript(code)
+    const texte = () => ui('document.body.innerText')
+    const clic = async s => { await ui(`document.querySelector(${JSON.stringify(s)}).click()`); await pause(250) }
+    const bouton = async t => { await ui(`[...document.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(t)})).click()`); await pause(250) }
+    const site = (cle, code) => o.vues.get(cle).vue.webContents.executeJavaScript(code)
+    const pret = cle => attendre(() => o.vues.get(cle)?.pret)
+    const photo = async n => { if (!CAP) return; await pause(500); fs.mkdirSync(CAP, { recursive: true }); fs.writeFileSync(path.join(CAP, n + '.png'), (await w.capturePage()).toPNG()) }
+
+    // Premier démarrage
+    ok('premier démarrage : la question est posée', (await texte()).includes('Bienvenue ! Quelles IA utilises-tu ?'))
+    ok('les 16 IA sont proposées, aucune cochée', await ui("document.querySelectorAll('[role=checkbox]').length === 16 && !document.querySelector('.prise')"))
+    ok('impossible de valider sans choix', await ui("document.getElementById('valider').disabled"))
+    ok('aucun site contacté avant le choix', o.vues.size === 0)
+    await photo('1-bienvenue')
+    for (const c of ['claude', 'chatgpt', 'mistral']) await clic(`[data-cle=${c}]`)
+    await photo('2-choix')
+    await clic('#valider'); await pret('claude')
+    ok('seuls les onglets choisis apparaissent', await ui("[...document.querySelectorAll('[data-onglet]')].map(b => b.dataset.onglet).join()") === 'claude,autres')
+    ok('le choix est enregistré', JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral')
+    ok("le site s'affiche dans l'île", await site('claude', 'document.title') === 'Local')
+    const b = o.vues.get('claude').vue.getBounds(), f = o.fenetre().getBounds()
+    ok('le site est bien placé', b.x === 26 && b.width === 588 && b.y > 60 && b.y + b.height <= f.height - 14, b)
+
+    // Autres IA
+    await clic('[data-onglet=autres]')
+    ok('la grille ne montre que les IA choisies', await ui("[...document.querySelectorAll('[data-cle]')].map(b => b.dataset.cle).join()") === 'chatgpt,mistral')
+    await photo('3-grille')
+    await clic('[data-cle=chatgpt]'); await pret('chatgpt')
+    await site('chatgpt', "localStorage.setItem('k', 'chatgpt')")
+    o.actions.autre('mistral'); await photo('4-ouverture'); await pret('mistral')
+    ok('sessions séparées entre IA', await site('mistral', "localStorage.getItem('k')") === null)
+    ok('une seule autre IA chargée à la fois', !o.vues.has('chatgpt'))
+    o.actions.autre('chatgpt'); await pret('chatgpt')
+    ok('session retrouvée au retour', await site('chatgpt', "localStorage.getItem('k')") === 'chatgpt')
+    ok("le site n'a pas accès au programme", await site('chatgpt', 'typeof window.ondine + typeof require + typeof process') === 'undefinedundefinedundefined')
+
+    // Autorisations
+    await site('chatgpt', "Notification.requestPermission().then(r => { window.n = r }); 1"); await pause(500)
+    ok('notifications : rien sans clic', await site('chatgpt', 'window.n') === undefined && (await texte()).includes("veut t'envoyer des notifications"), await texte())
+    await photo('5-autorisation')
+    await bouton('Refuser'); ok('le refus est transmis', await site('chatgpt', 'window.n') === 'denied')
+
+    // Réglages, navigateur, changement de choix
+    await clic('[title=Réglages]'); await photo('6-reglages')
+    await bouton('Ouvrir Claude dans le navigateur')
+    ok('mode navigateur : le site est libéré', !o.vues.has('claude') && o.reglages().dehors.claude === true)
+    await clic('[data-onglet=claude]'); ok("page « s'ouvre dans ton navigateur »", (await texte()).includes("Claude s'ouvre dans ton navigateur")); await photo('7-dehors')
+    await bouton("Afficher dans l'île"); await pret('claude'); ok("retour dans l'île", true)
+    await clic('[title=Réglages]'); await bouton('Modifier')
+    ok('les choix actuels sont cochés', await ui("[...document.querySelectorAll('.prise')].map(b => b.dataset.cle).join()") === 'claude,chatgpt,mistral')
+    await clic('[data-cle=claude]'); await clic('[data-cle=muse]'); await clic('#valider'); await pret('muse')
+    ok('le choix se modifie ensuite', !o.vues.has('claude') && await ui("[...document.querySelectorAll('[data-onglet]')].map(b => b.dataset.onglet).join()") === 'muse,autres')
+
+    // Lancement automatique (fichier jetable sous Linux ; ailleurs, on ne touche pas au système)
+    if (process.platform === 'linux') {
+      const d = path.join(T, 'autostart', 'ondine-bureau.desktop')
+      o.actions.auto(true); const cree = fs.existsSync(d); o.actions.auto(false)
+      ok('lancement au démarrage : activé puis retiré', cree && !fs.existsSync(d))
+    }
+
+    // Panne, puis fermeture
+    serveur.closeAllConnections(); await new Promise(r => serveur.close(r))
+    o.actions.recharger(); await attendre(() => o.vues.get('muse')?.panne); await pause(200)
+    ok('site injoignable : message et bouton', (await texte()).includes('Muse ne répond pas')); await photo('8-panne')
+    o.actions.fermer(); await pause(300)
+    ok("l'île se replie en languette", o.etat.forme === 'languette')
+    const r = await ui("(() => { const i = document.getElementById('ile'), r = i.getBoundingClientRect(), s = getComputedStyle(i); return { x: r.x, y: r.y, l: r.width, h: r.height, rayon: s.borderRadius, fenetre: innerWidth } })()")
+    ok('la barre mesure 92×7, arrondie, centrée en haut', r.l === 92 && r.h === 7 && r.y === 0 && r.rayon === '3.5px' && Math.abs(r.x - (r.fenetre - 92) / 2) < 1, r)
+    await photo('10-barre')
+    if (process.platform === 'win32' || process.env.ONDINE_ESSAI_WINDOWS === '1') {
+      const f2 = o.fenetre().getBounds(), milieu = f2.x + f2.width / 2
+      const souris = async y => { screen.getCursorScreenPoint = () => ({ x: milieu, y: f2.y + y }); await pause(300) }
+      await souris(30); ok("Windows : rien ne s'ouvre sous la barre", o.etat.forme === 'languette')
+      await souris(3); ok('Windows : le survol de la barre ouvre la pastille', o.etat.forme === 'pastille')
+      await souris(400); ok('Windows : la pastille se replie ensuite', o.etat.forme === 'languette')
+      await souris(3)
+    }
+    o.actions.survol(true); await photo('9-pastille'); ok('la pastille propose la dernière IA', (await texte()).includes('Demander à Muse'), await texte())
+    ok("aucune erreur dans l'interface", !erreurs.length, erreurs)
+  } catch (e) { ok('déroulement', false, String(e.stack)) }
+  console.log(rates ? `${rates} échec(s)` : 'Tout est bon')
+  fin(rates ? 1 : 0)
+})
+async function attendre (f, ms = 10000) {
+  for (const t = Date.now(); Date.now() - t < ms; await pause(50)) if (f()) return true
+  throw new Error('attente dépassée : ' + f)
+}
+app.on('quit', () => fs.rmSync(T, { recursive: true, force: true }))

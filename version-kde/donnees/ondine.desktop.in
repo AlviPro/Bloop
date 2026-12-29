@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Ondine
+GenericName=Compagnon IA
+Comment=Parle à Muse et garde un œil sur tes agents
+Exec=@CMAKE_INSTALL_PREFIX@/bin/ondine
+Icon=ondine
+Terminal=false
+Categories=Utility;
+Keywords=IA;Muse;Claude;agent;
+Actions=Basculer;
+
+[Desktop Action Basculer]
+Name=Afficher ou masquer
+Exec=@CMAKE_INSTALL_PREFIX@/bin/ondine basculer

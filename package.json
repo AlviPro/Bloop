@@ -1,0 +1,55 @@
+{
+  "name": "ondine-bureau",
+  "productName": "Ondine",
+  "version": "2.0.0",
+  "description": "Tes IA dans une petite île en haut de l'écran",
+  "license": "MIT",
+  "author": "Les auteurs d'Ondine",
+  "homepage": "https://github.com/AlviPro/Ondine",
+  "private": true,
+  "main": "src/principal.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "electron essais/essai.js",
+    "installeurs": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.ondine.bureau",
+    "directories": { "output": "installeurs", "buildResources": "ressources" },
+    "files": ["src/**/*", "ressources/icone.png", "ressources/plateau.png", "ressources/plateau@2x.png", "LICENSE"],
+    "electronLanguages": ["fr", "en-US", "en"],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "ressources/icone.png" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "installerLanguages": ["fr_FR", "en_US"],
+      "artifactName": "Ondine-${version}-Windows-Installeur.${ext}"
+    },
+    "mac": {
+      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "icon": "ressources/icone.png",
+      "category": "public.app-category.productivity",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Ondine-${version}-Mac-${arch}.${ext}",
+      "extendInfo": {
+        "LSUIElement": true,
+        "NSMicrophoneUsageDescription": "Pour parler à une IA, si tu l'autorises.",
+        "NSCameraUsageDescription": "Pour envoyer une image à une IA, si tu l'autorises."
+      }
+    },
+    "linux": {
+      "target": [{ "target": "deb", "arch": ["x64"] }, { "target": "AppImage", "arch": ["x64"] }],
+      "icon": "ressources/icone.png",
+      "category": "Utility",
+      "maintainer": "Les auteurs d'Ondine <noreply@example.invalid>",
+      "artifactName": "Ondine-${version}-Linux-${arch}.${ext}",
+      "executableArgs": ["--ozone-platform=x11"]
+    }
+  }
+}

@@ -1,0 +1,184 @@
+#!/usr/bin/env python3
+"""Essais de bout en bout d'Ondine, dans un HOME jetable.
+usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|panne|site|captures-jour|captures-nuit>
+« site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
+import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
+
+BUILD, SORTIE, CAS = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
+VRAI = os.path.expanduser('~')
+os.makedirs(SORTIE, exist_ok=True)
+T = tempfile.mkdtemp(prefix='ondine-')
+H, SOCK = T + '/home', T + '/s'
+os.makedirs(H + '/.config'); os.makedirs(H + '/.local/share'); os.makedirs(T + '/bin'); os.makedirs(H + '/projets/meteo')
+if os.path.isdir(VRAI + '/.local/share/fonts'):
+    os.symlink(VRAI + '/.local/share/fonts', H + '/.local/share/fonts')
+theme = f"{VRAI}/.local/share/color-schemes/ArchEpureTahoe{'' if CAS.endswith('nuit') else 'Jour'}.colors"
+if os.path.exists(theme):
+    open(H + '/.config/kdeglobals', 'w').write(open(theme).read() + '\n[General]\nfixed=JetBrains Mono,10\n')
+env = {k: v for k, v in os.environ.items() if not k.startswith('XDG_') or k == 'XDG_DATA_DIRS'}
+env.update(HOME=H, XDG_RUNTIME_DIR=T, ONDINE_SOCKET=SOCK, ONDINE_ESSAI='1', QT_FORCE_STDERR_LOGGING='1', QT_QPA_PLATFORM='offscreen',
+           QT_QUICK_BACKEND='rhi', QT_QPA_PLATFORMTHEME='', LANG='fr_FR.UTF-8')
+if CAS in ('web', 'navigateur', 'autres') or CAS.startswith('captures'):
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(403 if self.path == '/controle' else 200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
+            self.wfile.write('<title>Local</title><body style="font:18px sans-serif;padding:40px">Page locale d’essai</body>'.encode())
+        def log_message(self, *a): pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    env['ONDINE_MUSE_URL'] = env['ONDINE_CLAUDE_URL'] = env['ONDINE_AUTRE_URL'] = f'http://127.0.0.1:{srv.server_port}/'
+elif CAS == 'panne':
+    env['ONDINE_MUSE_URL'] = 'http://127.0.0.1:47999/'
+if CAS == 'navigateur':
+    os.makedirs(H + '/.local/share/applications')
+    open(H + '/.local/share/applications/faux.desktop', 'w').write(f'[Desktop Entry]\nName=Faux\nExec={T}/bin/faux-chrome --drapeau @@u %U @@\n[Desktop Action x]\nExec=autre\n')
+    for n, c in (('xdg-settings', 'echo faux.desktop'), ('faux-chrome', f'echo "$@" >> {T}/appels')):
+        open(f'{T}/bin/{n}', 'w').write('#!/bin/sh\n' + c + '\n'); os.chmod(f'{T}/bin/{n}', 0o755)
+    env['PATH'] = T + '/bin:' + env['PATH']
+journal = open(f'{SORTIE}/{CAS}.log', 'w')
+def lancer(): return subprocess.Popen([BUILD + '/ondine'], env=env, stdout=journal, stderr=journal, cwd=H)
+app = lancer()
+
+def cmd(c, **k):
+    s = socket.socket(socket.AF_UNIX); s.connect(SOCK)
+    s.sendall((json.dumps({'commande': c, **k}) + '\n').encode()); time.sleep(.15); s.close()
+def hook(agent, ev, attendre=True, sid='x1', **k):
+    p = subprocess.Popen([BUILD + '/ondine-relais', agent, ev], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    p.stdin.write(json.dumps({'session_id': sid, 'cwd': H + '/projets/meteo', 'hook_event_name': ev, **k})); p.stdin.close()
+    if attendre:
+        p.wait(10); return p.stdout.read().strip()
+    return p
+nojs = 0
+def js(code, attente=10, site='muse'):
+    """Exécute du JS dans la page, une fois celle-ci chargée. Un fichier par appel : pas de résultat périmé."""
+    global nojs
+    fin = time.time() + attente
+    while time.time() < fin:
+        nojs += 1; f = f'{T}/js{nojs}'
+        cmd('js', site=site, js=f"document.readyState==='complete' && location.href!=='about:blank' ? 'R'+({code}) : ''", sortie=f)
+        time.sleep(.4)
+        if os.path.exists(f) and (r := open(f).read()).startswith('R'): return r[1:]
+    return ''
+rates = 0
+def ok(nom, cond, vu=''):
+    global rates
+    rates += not cond
+    print(('ok    ' if cond else 'ÉCHEC ') + nom + ('' if cond else f'  → {vu!r}'), flush=True)
+def photo(n):
+    time.sleep(1.1); cmd('capture', chemin=f'{SORTIE}/{CAS}-{n}.png'); time.sleep(.4)
+def finit(p, s=5):
+    try: p.wait(s); return p.stdout.read().strip()
+    except subprocess.TimeoutExpired: p.kill(); return 'BLOQUÉ'
+
+try:
+    for _ in range(80):
+        if os.path.exists(SOCK): break
+        time.sleep(.1)
+    ok('démarrage', os.path.exists(SOCK) and app.poll() is None)
+    time.sleep(1)
+    if CAS == 'relais':
+        ok('socket réservé au compte', os.stat(SOCK).st_mode & 0o077 == 0, oct(os.stat(SOCK).st_mode))
+        t = time.time(); r = hook('claude', 'PreToolUse', tool_name='Bash', tool_input={'command': 'ls'})
+        ok('un événement simple est muet et rapide', r == '' and time.time() - t < .5, (r, time.time() - t))
+        for agent in ('claude',):
+            for choix in ('allow', 'deny'):
+                p = hook(agent, 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'rm x'})
+                time.sleep(.5); bloque = p.poll() is None
+                cmd('repondre', option=choix); r = finit(p); d = json.loads(r or '{}')
+                v = d.get('hookSpecificOutput', {}).get('decision', {}).get('behavior')
+                ok(f'{agent} : {choix} transmis après un clic', bloque and v == choix, r)
+        p = hook('claude', 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'x'}); time.sleep(.4)
+        cmd('repondre', option='terminal'); ok('« Voir dans le terminal » ne décide rien', finit(p) == '')
+        r = hook('claude', 'PermissionRequest', tool_name='AskUserQuestion', tool_input={})
+        ok('une question part au terminal', r == '', r)
+        a = hook('claude', 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'un'}); time.sleep(.3)
+        b = hook('claude', 'PermissionRequest', False, sid='x2', tool_name='Bash', tool_input={'command': 'deux'}); time.sleep(.3)
+        a.kill(); a.wait(); time.sleep(.3); cmd('repondre', option='allow')
+        ok('carte abandonnée retirée, la suivante prend sa place', 'allow' in finit(b))
+        p = hook('claude', 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'x'}); time.sleep(.4)
+        cmd('quitter'); ok('Ondine quittée : aucune décision', finit(p) == '')
+        app.wait(5); t = time.time()
+        ok('Ondine absente : relais muet', hook('claude', 'PermissionRequest', tool_name='Bash') == '' and time.time() - t < .6)
+    elif CAS == 'config':
+        os.makedirs(H + '/.claude'); fc = H + '/.claude/settings.json'
+        orig = {'theme': 'dark', 'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'echo moi'}]}]}}
+        json.dump(orig, open(fc, 'w'))
+        for _ in range(2): cmd('suivi', agent='claude', oui=True)
+        c = json.load(open(fc))
+        ok('réglages existants gardés, sans doublon', c['theme'] == 'dark' and len(c['hooks']['Stop']) == 2 and len(c['hooks']['PreToolUse']) == 1, c)
+        ok('délai d\'autorisation', c['hooks']['PermissionRequest'][0]['hooks'][0]['timeout'] == 120)
+        sv = os.listdir(H + '/Sauvegardes/ondine')
+        ok('sauvegarde fidèle', any(json.load(open(f'{H}/Sauvegardes/ondine/{x}')) == orig for x in sv), sv)
+        cmd('suivi', agent='claude', oui=False); ok('désactivation : retour exact', json.load(open(fc)) == orig)
+        open(fc, 'w').write('{ cassé'); cmd('suivi', agent='claude', oui=True)
+        ok('JSON illisible laissé intact', open(fc).read() == '{ cassé')
+    elif CAS == 'web':
+        cmd('ouvrir', page='muse')
+        ok('page affichée', js('document.title') == 'Local')
+        js("document.cookie='jeton=abc; max-age=99999', localStorage.setItem('k','v'), 1")
+        js("navigator.mediaDevices.getUserMedia({audio:true}).then(()=>window.m='oui',()=>window.m='non'), 1"); photo('permission')
+        ok('micro : rien sans clic', js('String(window.m)') == 'undefined', js('String(window.m)'))
+        cmd('quitter'); app.wait(10); ok('arrêt propre', app.returncode == 0, app.returncode)
+        app = lancer(); time.sleep(2); cmd('ouvrir', page='muse')
+        r = js("document.cookie+'|'+localStorage.getItem('k')"); ok('connexion conservée après redémarrage', r == 'jeton=abc|v', r)
+        cmd('ouvrir', page='claude'); r = js("document.cookie+'|'+localStorage.getItem('k')", site='claude'); ok('Claude et Muse ont des sessions séparées', r == '|null', r)
+        js("location.href='/controle'", site='claude'); time.sleep(1); r = js('location.pathname', site='claude')
+        ok('une page 403 reste affichée', r == '/controle', r); photo('controle')
+    elif CAS == 'navigateur':
+        cmd('ouvrir', page='claude'); ok('site chargé dans l\'île', js('document.title', site='claude') == 'Local')
+        cmd('dehors', site='claude', oui=True); photo('dehors')
+        ok('vue web libérée', js('1', 2, 'claude') == ''); cmd('fenetre'); time.sleep(1)
+        a = open(T + '/appels').read().strip() if os.path.exists(T + '/appels') else ''
+        ok('fenêtre du navigateur demandée', a == '--drapeau --app=' + env['ONDINE_CLAUDE_URL'], a)
+        cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); cmd('ouvrir', page='claude')
+        ok('choix conservé après redémarrage', js('1', 2, 'claude') == '')
+        cmd('dehors', site='claude', oui=False); cmd('ouvrir', page='claude'); ok('retour dans l\'île', js('document.title', site='claude') == 'Local')
+    elif CAS == 'autres':
+        cmd('ouvrir', page='autres'); photo('grille')
+        ok('rien de chargé avant le choix', js('1', 1.5, 'ia-chatgpt') == '')
+        cmd('autre', cle='chatgpt'); ok('ChatGPT chargé', js('document.title', site='ia-chatgpt') == 'Local')
+        js("localStorage.setItem('k','chatgpt'), 1", site='ia-chatgpt'); photo('site')
+        cmd('autre', cle='mistral'); r = js("String(localStorage.getItem('k'))", site='ia-mistral')
+        ok('sessions séparées entre IA', r == 'null', r)
+        ok('une seule IA chargée', js('1', 1.5, 'ia-chatgpt') == '')
+        cmd('autre', cle='chatgpt'); r = js("String(localStorage.getItem('k'))", site='ia-chatgpt')
+        ok('session retrouvée au retour', r == 'chatgpt', r)
+        cmd('autre', cle='mistral'); cmd('autre', cle='duck'); r = js('document.title', site='ia-duck')
+        ok('deux choix rapprochés : seul le dernier reste', r == 'Local' and js('1', 1.5, 'ia-mistral') == '', r)
+        cmd('autre', cle='chatgpt'); js('1', site='ia-chatgpt')
+        cmd('dehors', site='autres', oui=True); time.sleep(.5); ok('vue libérée en mode navigateur', js('1', 1.5, 'ia-chatgpt') == '')
+        cmd('ouvrir', page='reglages'); photo('reglages')
+        cmd('quitter'); app.wait(8); ok('arrêt propre', app.returncode == 0, app.returncode)
+    elif CAS == 'panne':
+        cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
+    elif CAS == 'site':
+        cmd('ouvrir', page='muse'); time.sleep(9)
+        r = js("location.host+'|'+document.querySelectorAll('input').length"); ok('muse.ai propose sa connexion', r.startswith('muse.ai|') and r[-1] != '0', r)
+        cmd('ouvrir', page='claude'); time.sleep(9)
+        r = js("location.host+location.pathname+'|'+document.querySelectorAll('input').length", site='claude'); ok('claude.ai propose sa connexion', r.startswith('claude.ai/login|') and r[-1] != '0', r)
+        for c, h in (('chatgpt', 'chatgpt.com'), ('mistral', 'chat.mistral.ai'), ('duck', 'duck.ai')):
+            cmd('autre', cle=c); r = js('location.host', 12, 'ia-' + c); ok(c + ' s\'ouvre depuis la grille', r == h, r)
+    else:
+        photo('1-languette')
+        hook('claude', 'UserPromptSubmit', prompt='Corrige le calcul du vent'); hook('claude', 'PreToolUse', tool_name='Edit', tool_input={'file_path': '/a/prevision.py'})
+        photo('2-pastille')
+        p = hook('claude', 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'git push origin correctif-vent', 'description': 'Envoyer la branche'})
+        photo('3-carte'); cmd('repondre', option='allow'); finit(p)
+        hook('claude', 'Stop', sid='x2', last_assistant_message='Les 14 tests passent.'); hook('claude', 'SessionStart', sid='x3')
+        cmd('ouvrir', page='agents'); photo('4-agents')
+        cmd('ouvrir', page='reglages'); photo('5-reglages')
+        cmd('ouvrir', page='muse'); photo('6-muse')
+        cmd('ouvrir', page='autres'); photo('9-autres')
+        cmd('ouvrir', page='claude'); photo('7-claude')
+finally:
+    if app.poll() is None:
+        app.terminate()
+        try: app.wait(4)
+        except subprocess.TimeoutExpired: app.kill()
+    shutil.rmtree(T, ignore_errors=True)
+bruit = ('Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
+         # propres au mode sans écran
+         'kf.windowsystem: Could not find any platform plugin', 'is not a wayland window', 'systemTrayWindowChanged', 'does not support setting window masks')
+texte = [l for l in open(f'{SORTIE}/{CAS}.log').read().splitlines() if l.strip() and not any(b in l for b in bruit)]
+ok('aucun message d\'erreur Qt/QML', not texte, list(dict.fromkeys(texte))[:12])
+sys.exit(bool(rates))

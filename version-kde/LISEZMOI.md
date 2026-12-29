@@ -1,0 +1,39 @@
+# Ondine
+
+Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Trois onglets : muse.ai (goutte bleue),
+claude.ai (goutte orange) et un choix d'autres IA (goutte verte). Il suit les couleurs du thème ArchEpure Tahoe, jour et nuit.
+
+## Installer
+
+    ./installer.sh
+
+## Utiliser
+
+- **Languette** sous la barre du haut : survole-la, puis clique pour ouvrir.
+- **Muse** et **Claude** : les sites muse.ai et claude.ai dans l'île. Connecte-toi une fois à chacun, la session est conservée. ⟳ recharge, ↗ ouvre ton navigateur, Échap ferme.
+- **Autres IA** : choisis-en une dans la grille ; chacune garde sa connexion. La liste est dans `qml/PageAutres.qml`.
+- **Connexion dans l'île** : saisis ton e-mail, ouvre le message reçu dans ton navigateur, copie le lien ou le code, puis « Coller le lien ou le code ».
+- **Connexion par le navigateur** : dans ⚙, « Ouvrir Claude (ou Muse) dans le navigateur » utilise une fenêtre de ton navigateur et sa connexion.
+- **Claude › Terminaux** : tes sessions lancées dans un terminal. Active le suivi dans les réglages (⚙) ; seules les sessions ouvertes ensuite apparaissent.
+- **Autorisations** : la carte s'ouvre seule. Sans clic sous 110 s, Claude Code repose la question dans son terminal.
+- **Raccourci clavier** : Configuration du système › Raccourcis, puis ajoute la commande `ondine basculer`.
+
+## Vie privée
+
+Les onglets affichent les vrais sites https://muse.ai (Meta) et https://claude.ai (Anthropic) : ce que tu y
+écris part chez eux, comme dans un navigateur. Il en va de même pour chaque IA de l'onglet vert, avec ses propres règles. Ondine ne lit ni n'enregistre ton mot de passe ; les cookies de session sont gardés dans
+`~/.local/share/ondine`. Micro, caméra et notifications demandent ton accord. Les liens vers d'autres sites
+s'ouvrent dans ton navigateur.
+Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/ondine`.
+
+## Développer
+
+    cmake --build build && python3 tests/essai.py build /tmp/essais relais
+
+Cas : `relais`, `config`, `web`, `panne`, `site` (en ligne), `captures-jour`, `captures-nuit`.
+Hors écran, la page web apparaît blanche dans les captures : c'est une limite du mode de test.
+
+## Origine
+
+Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code d'Ondine est écrit
+à neuf ; le nom, le personnage, l'icône et les sons de Coucou ne sont pas utilisés. Licence MIT.

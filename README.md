@@ -1,0 +1,65 @@
+# Ondine
+
+Tes IA dans une petite île en haut de l'écran, sur **Windows, Mac et Linux**.
+
+<img src="ressources/apercu.png" width="420" alt="Premier démarrage : choix des IA que l'on utilise">
+
+Au premier démarrage, Ondine demande **quelles IA tu utilises** et n'affiche que celles-là.
+Trois gouttes pour s'y retrouver : bleue pour Muse, orange pour Claude, verte pour toutes les autres.
+
+ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta AI, Mistral, Muse, Perplexity, Poe, Qwen, Z.ai.
+
+## Installer
+
+Télécharge le fichier de ton système dans les *Releases* du dépôt.
+
+| Système | Fichier | Ensuite |
+|---|---|---|
+| Windows 10/11 | `Ondine-…-Windows-Installeur.exe` | Lance-le. Si « Windows a protégé votre ordinateur » s'affiche : *Informations complémentaires › Exécuter quand même*. |
+| Mac Apple Silicon (M1 et après) | `Ondine-…-Mac-arm64.dmg` | Glisse Ondine dans *Applications*. Au premier lancement, autorise-la dans *Réglages Système › Confidentialité et sécurité › Ouvrir quand même*. |
+| Mac Intel | `Ondine-…-Mac-x64.dmg` | Idem. |
+| Ubuntu, Debian, KDE neon, Mint | `Ondine-…-Linux-amd64.deb` | `sudo apt install ./Ondine-*-Linux-amd64.deb` |
+| Autre Linux | `Ondine-…-Linux-x86_64.AppImage` | Rends-le exécutable, puis lance-le. |
+
+Les avertissements de Windows et de macOS viennent de l'absence de certificat payant : l'application n'est pas signée.
+
+## Utiliser
+
+- **Ouvrir** : passe la souris sur la languette en haut de l'écran, puis clique. L'icône de la barre système fonctionne aussi.
+- **Fermer** : Échap, ou un clic ailleurs.
+- **Changer d'IA** : ⚙ › *Mes IA* › *Modifier*.
+- **Se connecter** : chaque IA garde sa propre connexion. Pour un lien ou un code reçu par e-mail, copie-le puis *Coller le lien ou le code*.
+- **Google refuse la connexion ?** C'est fréquent dans une application. *Passer par le navigateur* utilise ta connexion habituelle.
+
+## Vie privée
+
+Ondine affiche les vrais sites des IA : ce que tu y écris part chez elles, selon leurs règles. Elle n'envoie rien ailleurs,
+ne lit pas tes mots de passe et ne contacte aucun site avant ton choix. Réglages et connexions restent sur ton ordinateur :
+`%APPDATA%\Ondine` (Windows), `~/Library/Application Support/Ondine` (Mac), `~/.config/Ondine` (Linux).
+Micro, caméra, position et notifications demandent ton accord.
+
+## Développer
+
+Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
+
+    npm install
+    npm start
+    npm test
+    npm run installeurs
+
+- `src/principal.js` : fenêtre, sites, autorisations, réglages
+- `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre
+- `src/interface/` : ce qui est dessiné dans l'île
+- `essais/essai.js` : essais de bout en bout, avec un profil jetable
+- `version-kde/` : l'Ondine d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
+
+Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
+à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.0.0`, ce qui prépare aussi un brouillon de *Release*.
+Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
+
+## Origine
+
+Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code est écrit à neuf ; le nom, le personnage,
+l'icône et les sons de Coucou ne sont pas utilisés. Ondine n'est affiliée à aucune des IA citées ; leurs noms appartiennent à leurs propriétaires.
+
+Licence [MIT](LICENSE).
