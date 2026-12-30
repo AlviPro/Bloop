@@ -1,4 +1,5 @@
 #!/bin/sh
+# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 # Compile et installe Ondine dans ~/.local, sans droits d'administrateur.
 # Paquets nécessaires (KDE neon / Ubuntu) : cmake g++ qt6-base-dev qt6-declarative-dev kf6-kwindowsystem-dev layer-shell-qt qml6-module-qtwebengine
 set -e

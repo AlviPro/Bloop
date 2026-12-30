@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 """Essais de bout en bout d'Ondine, dans un HOME jetable.
 usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""

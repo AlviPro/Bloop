@@ -1,3 +1,4 @@
+// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 // ondine-relais <agent> [événement]
 // Lancé par les hooks de Claude Code. Transmet l'événement à Ondine.
 // Règle : sans clic humain, rien n'est imprimé, et l'agent pose la question dans son terminal

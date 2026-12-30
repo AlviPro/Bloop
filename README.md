@@ -2,6 +2,8 @@
 
 Tes IA dans une petite île en haut de l'écran, sur **Windows, Mac et Linux**.
 
+Créé par [AlviPro](https://github.com/AlviPro).
+
 <img src="ressources/apercu.png" width="420" alt="Premier démarrage : choix des IA que l'on utilise">
 
 Au premier démarrage, Ondine demande **quelles IA tu utilises** et n'affiche que celles-là.
@@ -67,4 +69,4 @@ Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
 Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code est écrit à neuf ; le nom, le personnage,
 l'icône et les sons de Coucou ne sont pas utilisés. Ondine n'est affiliée à aucune des IA citées ; leurs noms appartiennent à leurs propriétaires.
 
-Licence [MIT](LICENSE).
+© 2026 [AlviPro](https://github.com/AlviPro) — licence [MIT](LICENSE).

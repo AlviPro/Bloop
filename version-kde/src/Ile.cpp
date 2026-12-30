@@ -1,3 +1,4 @@
+// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 #include "Ile.h"
 #include <KWindowEffects>
 #include <QClipboard>

@@ -1,3 +1,4 @@
+# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 cmake_minimum_required(VERSION 3.22)
 project(ondine VERSION 0.1.0 LANGUAGES CXX)
 

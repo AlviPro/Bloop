@@ -1,3 +1,4 @@
+// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 'use strict'
 const $ = id => document.getElementById(id)
 const agir = window.ondine.agir

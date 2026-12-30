@@ -1,4 +1,5 @@
 #!/bin/sh
+# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 # Retire Ondine. Désactive d'abord le suivi de Claude Code dans Réglages, sinon les hooks
 # pointeront vers un relais absent. La session muse.ai reste dans ~/.local/share/ondine.
 if grep -qs ondine-relais "$HOME/.claude/settings.json"; then

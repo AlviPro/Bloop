@@ -1,3 +1,4 @@
+// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 'use strict'
 // Essais de bout en bout, avec un profil jetable et une page locale à la place des sites.
 //   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless)

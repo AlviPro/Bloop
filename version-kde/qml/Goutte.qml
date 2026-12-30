@@ -1,3 +1,4 @@
+// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 import QtQuick
 import QtQuick.Shapes
 import "Ias.js" as Ias

@@ -39,4 +39,6 @@ Hors écran, la page web apparaît blanche dans les captures : c'est une limite 
 ## Origine
 
 Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code d'Ondine est écrit
-à neuf ; le nom, le personnage, l'icône et les sons de Coucou ne sont pas utilisés. Licence MIT.
+à neuf ; le nom, le personnage, l'icône et les sons de Coucou ne sont pas utilisés.
+
+© 2026 [AlviPro](https://github.com/AlviPro) — licence MIT.
