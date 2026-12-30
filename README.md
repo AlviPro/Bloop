@@ -29,7 +29,9 @@ Les avertissements de Windows et de macOS viennent de l'absence de certificat pa
 - **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Ondine retient sa place ; ⚙ › *Remettre en haut* la ramène.
 - **Fermer** : Échap, ou un clic ailleurs.
 - **Ajouter une IA** : onglet *Autres IA*, touche une goutte, puis *Valider*. Un nouvel onglet apparaît, à sa couleur.
-- **Retirer une IA** : ⚙ › *Mes IA* › *Modifier*.
+- **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet.
+- **Reclasser les onglets** : garde le clic gauche appuyé sur une goutte, puis fais-la glisser.
+- **Supprimer** garde la connexion ; **se déconnecter** l'efface de cet ordinateur, pour cette IA seulement.
 - **Se connecter** : chaque IA garde sa propre connexion. Pour un lien ou un code reçu par e-mail, copie-le puis *Coller le lien ou le code*.
 - **Google refuse la connexion ?** C'est fréquent dans une application. *Passer par le navigateur* utilise ta connexion habituelle.
 
@@ -56,7 +58,7 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
 - `version-kde/` : l'Ondine d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
 
 Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
-à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.2.0`, ce qui prépare aussi un brouillon de *Release*.
+à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.3.0`, ce qui prépare aussi un brouillon de *Release*.
 Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
 
 ## Origine

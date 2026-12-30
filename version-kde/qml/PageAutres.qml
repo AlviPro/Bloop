@@ -9,7 +9,7 @@ Item {
     property var mesIas: []
     property string visee: ""     // choisie, pas encore validée
     readonly property var ia: Ias.trouver(visee)
-    readonly property var restantes: Ias.CATALOGUE.filter(i => !mesIas.includes(i.cle))
+    readonly property var restantes: Ias.toutes().filter(i => !mesIas.includes(i.cle))
     signal ajouter(string cle)
     function valider() { const c = visee; visee = ""; if (c) ajouter(c) }
     onVisibleChanged: if (!visible) visee = ""

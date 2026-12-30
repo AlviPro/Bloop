@@ -13,6 +13,7 @@ const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
 let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false
 const vues = new Map()       // cle -> { vue, pret, panne }
+const nettoyages = new Set() // IA dont la session est en train d'être effacée
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
 const EN_HAUT = { ecran: null, x: 0.5, y: 0 } // place de la barre : écran, puis proportion de la largeur et de la hauteur libres
 let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT }
@@ -196,7 +197,7 @@ function creer (cle) {
     return { action: 'allow', overrideBrowserWindowOptions: { width: 500, height: 680, alwaysOnTop: true, autoHideMenuBar: true, title: IA[cle].nom, icon: image('icone.png') } }
   })
   c.on('did-create-window', f => {
-    annexes.add(f)
+    annexes.add(f); f.ondine = cle
     f.once('closed', () => { annexes.delete(f); if (etat.forme === 'panneau') fen.focus() })
     f.webContents.setWindowOpenHandler(({ url }) => { dehors(url); return { action: 'deny' } })
   })
@@ -213,7 +214,7 @@ function liberer (cle) {
 }
 function charger () {
   const cle = etat.onglet
-  if (!IA[cle] || reglages.dehors[cle]) return
+  if (!IA[cle] || reglages.dehors[cle] || nettoyages.has(cle)) return
   const v = vues.get(cle)
   if (v) { vues.delete(cle); vues.set(cle, v) } else creer(cle) // la plus récente en dernier
   for (const c of [...vues.keys()].slice(0, -SITES_MAX)) liberer(c)
@@ -270,6 +271,36 @@ const actions = {
   onglet (nom) {
     if (![...reglages.ias, 'autres', 'reglages', 'choix'].includes(nom) || premier()) return
     ouvrir(nom)
+  },
+  retirer (cle) { // la connexion est gardée : l'IA se retrouve telle quelle si on la rajoute
+    const n = reglages.ias.indexOf(cle)
+    if (n < 0 || reglages.ias.length < 2) return
+    reglages.ias = reglages.ias.filter(c => c !== cle)
+    ecrire(); liberer(cle); menuPlateau()
+    if (etat.onglet === cle) ouvrir(reglages.ias[Math.min(n, reglages.ias.length - 1)]); else diffuser()
+  },
+  classer (liste) {
+    if (!Array.isArray(liste)) return
+    const ordre = [...new Set(liste)].filter(c => reglages.ias.includes(c))
+    reglages.ias = [...ordre, ...reglages.ias.filter(c => !ordre.includes(c))]
+    ecrire(); menuPlateau(); diffuser()
+  },
+  // Efface la session de cette IA dans l'île (cookies, stockage, cache), puis rouvre son site pour changer de compte.
+  async deconnecter (cle) {
+    if (!reglages.ias.includes(cle) || reglages.dehors[cle] || nettoyages.has(cle)) return
+    nettoyages.add(cle)
+    try {
+      for (const f of annexes) if (f.ondine === cle) f.destroy()
+      const c = vues.get(cle)?.vue.webContents
+      const fini = c && new Promise(ok => { c.once('destroyed', ok); setTimeout(ok, 2000) }) // une page encore ouverte pourrait réécrire sa session
+      liberer(cle)
+      ouvrir(cle)
+      await fini
+      const s = preparerSession(cle)
+      await s.clearStorageData()
+      await Promise.all([s.clearCache(), s.clearAuthCache(), s.cookies.flushStore()])
+    } catch (e) { console.warn('Déconnexion incomplète :', e.message) } finally { nettoyages.delete(cle) }
+    if (etat.onglet === cle) { charger(); disposer(); diffuser() }
   },
   ajouter (cle) { if (Object.hasOwn(IA, cle) && !reglages.ias.includes(cle)) actions.choisir([...reglages.ias, cle]) },
   choisir (liste) {

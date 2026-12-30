@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Essais de bout en bout d'Ondine, dans un HOME jetable.
-usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|panne|deplacer|site|captures-jour|captures-nuit>
+usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -18,7 +18,7 @@ if os.path.exists(theme):
 env = {k: v for k, v in os.environ.items() if not k.startswith('XDG_') or k == 'XDG_DATA_DIRS'}
 env.update(HOME=H, XDG_RUNTIME_DIR=T, ONDINE_SOCKET=SOCK, ONDINE_ESSAI='1', QT_FORCE_STDERR_LOGGING='1', QT_QPA_PLATFORM='offscreen',
            QT_QUICK_BACKEND='rhi', QT_QPA_PLATFORMTHEME='', LANG='fr_FR.UTF-8')
-if CAS in ('web', 'navigateur', 'autres') or CAS.startswith('captures'):
+if CAS in ('web', 'navigateur', 'autres', 'options') or CAS.startswith('captures'):
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             self.send_response(403 if self.path == '/controle' else 200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
@@ -29,6 +29,7 @@ if CAS in ('web', 'navigateur', 'autres') or CAS.startswith('captures'):
     env['ONDINE_MUSE_URL'] = env['ONDINE_CLAUDE_URL'] = env['ONDINE_AUTRE_URL'] = f'http://127.0.0.1:{srv.server_port}/'
 elif CAS == 'panne':
     env['ONDINE_MUSE_URL'] = 'http://127.0.0.1:47999/'
+    os.makedirs(H + '/.config/ondine'); open(H + '/.config/ondine/ondine.conf', 'w').write('[ias]\nliste=chatgpt, duck\n') # réglages d'avant les options d'onglet
 if CAS == 'navigateur':
     os.makedirs(H + '/.local/share/applications')
     open(H + '/.local/share/applications/faux.desktop', 'w').write(f'[Desktop Entry]\nName=Faux\nExec={T}/bin/faux-chrome --drapeau @@u %U @@\n[Desktop Action x]\nExec=autre\n')
@@ -59,9 +60,9 @@ def js(code, attente=10, site='muse'):
         time.sleep(.4)
         if os.path.exists(f) and (r := open(f).read()).startswith('R'): return r[1:]
     return ''
-def etat():
+def etat(cible='ile'):
     global nojs
-    nojs += 1; f = f'{T}/etat{nojs}'; time.sleep(.6); cmd('etat', sortie=f); time.sleep(.1); return json.load(open(f))
+    nojs += 1; f = f'{T}/etat{nojs}'; time.sleep(.6); cmd('etat', sortie=f, cible=cible); time.sleep(.1); return json.load(open(f))
 rates = 0
 def ok(nom, cond, vu=''):
     global rates
@@ -140,13 +141,13 @@ try:
         def ajouter(cle): cmd('ouvrir', page='autres'); cmd('autre', cle=cle); cmd('valider')
         cmd('ouvrir', page='autres'); photo('galerie')
         ok('rien de chargé avant le choix', js('1', 1.5, 'ia-chatgpt') == '')
-        cmd('valider'); ok('rien à valider sans goutte choisie', etat()['ias'] == '')
+        cmd('valider'); ok('rien à valider sans goutte choisie', etat()['ias'] == 'muse,claude')
         # De vrais clics : la première tuile (ChatGPT), puis Valider.
         e = etat(); cx, cy = e['x'] + 80, e['y'] + 190
         for x, y in ((cx, cy), (e['x'] + e['l'] - 55, e['y'] + e['h'] - 35)):
-            if y != cy: photo('choix'); ok("rien n'est ajouté avant de valider", etat()['ias'] == '')
+            if y != cy: photo('choix'); ok("rien n'est ajouté avant de valider", etat()['ias'] == 'muse,claude')
             cmd('souris', geste='bouger', x=x, y=y); cmd('souris', geste='appuyer', x=x, y=y); cmd('souris', geste='relacher', x=x, y=y)
-        e = etat(); ok("deux clics suffisent : l'onglet ChatGPT est ajouté et ouvert", e['ias'] == 'chatgpt' and e['onglet'] == 'chatgpt', e)
+        e = etat(); ok("deux clics suffisent : l'onglet ChatGPT est ajouté et ouvert", e['ias'] == 'muse,claude,chatgpt' and e['onglet'] == 'chatgpt', e)
         ok('ChatGPT chargé', js('document.title', site='ia-chatgpt') == 'Local')
         js("localStorage.setItem('k','chatgpt'), window.garde = 1, 1", site='ia-chatgpt'); photo('site')
         ajouter('mistral'); r = js("String(localStorage.getItem('k'))", site='ia-mistral')
@@ -159,12 +160,53 @@ try:
         cmd('dehors', site='chatgpt', oui=True); time.sleep(.5); ok('vue libérée en mode navigateur', js('1', 1.5, 'ia-chatgpt') == ''); photo('dehors')
         cmd('dehors', site='chatgpt', oui=False)
         cmd('ouvrir', page='duck'); cmd('retirer', cle='duck'); e = etat()
-        ok('onglet retiré, retour à Muse', e['ias'] == 'chatgpt,mistral,gemini' and e['onglet'] == 'muse', e)
+        ok('onglet retiré, son voisin est ouvert', e['ias'] == 'muse,claude,chatgpt,mistral,gemini' and e['onglet'] == 'gemini', e)
         cmd('ouvrir', page='reglages'); photo('reglages')
         cmd('quitter'); app.wait(8); ok('arrêt propre', app.returncode == 0, app.returncode)
-        app = lancer(); time.sleep(2); ok('onglets conservés après redémarrage', etat()['ias'] == 'chatgpt,mistral,gemini')
+        app = lancer(); time.sleep(2); ok('onglets conservés après redémarrage', etat()['ias'] == 'muse,claude,chatgpt,mistral,gemini')
         for c in ('perplexity', 'copilot', 'grok', 'lumo', 'qwen', 'kimi', 'zai', 'poe', 'huggingchat', 'metaai', 'duck'): ajouter(c)
-        cmd('ouvrir', page='poe'); photo('toutes'); ok('toutes les IA ajoutées', etat()['onglet'] == 'poe' and etat()['ias'].count(',') == 13)
+        cmd('ouvrir', page='poe'); photo('toutes'); ok('toutes les IA ajoutées', etat()['onglet'] == 'poe' and etat()['ias'].count(',') == 15)
+    elif CAS == 'options':
+        def souris(g, x, y): cmd('souris', geste=g, x=x, y=y)
+        def ou(nom): e = etat(nom); return e['cx'], e['cy']
+        def clic(nom, g='gauche'):
+            x, y = ou(nom); souris('bouger', x, y)
+            if g == 'droit': souris('droit', x, y)
+            else: souris('appuyer', x, y); souris('relacher', x, y)
+        def glisser(de, vers, dx, attente):
+            (x, y), (x2, _) = ou(de), ou(vers); souris('appuyer', x, y); time.sleep(attente)
+            for i in range(1, 6): souris('glisser', x + (x2 + dx - x) * i / 5, y)
+            photo('glisse'); souris('relacher', x2 + dx, y)
+        dossier = H + '/.local/share/ondine/QtWebEngine/'
+        for c in ('chatgpt', 'mistral'):
+            cmd('ouvrir', page='autres'); cmd('autre', cle=c); cmd('valider')
+            js(f"localStorage.setItem('k','{c}'), document.cookie='jeton={c}; max-age=99999', 1", site='ia-' + c)
+        clic('onglet-chatgpt', 'droit'); photo('menu')
+        ok('clic droit : les trois options', all(ou(n)[0] > 0 for n in ('reclasser', 'deconnexion', 'supprimer')) and etat()['onglet'] == 'mistral')
+        clic('deconnexion'); photo('confirmer')
+        ok('la déconnexion demande confirmation', ou('deconnecter')[0] > 0 and 'jeton=chatgpt' in js('document.cookie', site='ia-chatgpt'))
+        clic('deconnecter'); r = js("String(localStorage.getItem('k'))+'|'+document.cookie", site='ia-chatgpt')
+        ok('déconnexion : session vide, site rouvert', r == 'null|' and etat()['onglet'] == 'chatgpt', r)
+        r = js("String(localStorage.getItem('k'))", site='ia-mistral'); ok('les autres IA restent connectées', r == 'mistral', r)
+        js("localStorage.setItem('k','nouveau'), 1", site='ia-chatgpt'); time.sleep(2)
+        ok("l'ancienne session est effacée du disque", not os.path.exists(dossier + 'ia-chatgpt') and os.path.isdir(dossier + 'ia-chatgpt-2') and os.path.isdir(dossier + 'ia-mistral'), os.listdir(dossier))
+        glisser('onglet-mistral', 'onglet-muse', -20, .6); e = etat()
+        ok("clic long puis glisser : l'onglet change de place", e['ias'] == 'mistral,muse,claude,chatgpt' and e['onglet'] == 'chatgpt', e)
+        ok('le mode reclassement ne reste pas actif', ou('termine')[0] < 0)
+        clic('onglet-muse', 'droit'); clic('reclasser'); glisser('onglet-muse', 'onglet-chatgpt', 20, 0); e = etat()
+        ok('Reclasser : glisser suffit', e['ias'] == 'mistral,claude,chatgpt,muse', e)
+        ok('le mode reste actif', ou('termine')[0] > 0); clic('termine'); ok('« Terminé » le quitte', ou('termine')[0] < 0)
+        clic('onglet-mistral'); ok("un clic simple change toujours d'onglet", etat()['onglet'] == 'mistral')
+        clic('onglet-mistral', 'droit'); clic('supprimer'); e = etat()
+        ok("Supprimer retire l'onglet et ouvre son voisin", e['ias'] == 'claude,chatgpt,muse' and e['onglet'] == 'claude', e)
+        clic('onglet-muse', 'droit'); clic('supprimer'); ok('Muse peut être supprimée aussi', etat()['ias'] == 'claude,chatgpt')
+        cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); ok('ordre conservé après redémarrage', etat()['ias'] == 'claude,chatgpt')
+        cmd('ouvrir', page='chatgpt'); r = js("String(localStorage.getItem('k'))", site='ia-chatgpt'); ok('nouvelle connexion conservée', r == 'nouveau', r)
+        cmd('ouvrir', page='autres'); cmd('autre', cle='mistral'); cmd('valider'); r = js("String(localStorage.getItem('k'))", site='ia-mistral')
+        ok("l'IA rajoutée est toujours connectée", r == 'mistral', r)
+        cmd('ouvrir', page='claude'); js("localStorage.setItem('k','c'), 1", site='claude'); clic('onglet-claude', 'droit'); clic('deconnexion'); clic('deconnecter')
+        time.sleep(1); r = js("String(localStorage.getItem('k'))", site='claude'); ok('Claude aussi peut être déconnectée', r == 'null', r)
+        cmd('quitter'); app.wait(8); ok('arrêt propre', app.returncode == 0, app.returncode)
     elif CAS == 'deplacer':
         def souris(g, x, y): cmd('souris', geste=g, x=x, y=y)
         def proche(a, b): return abs(a - b) <= 1
@@ -188,6 +230,7 @@ try:
         cmd('ouvrir', page='reglages'); e = etat(); ok('panneau ouvert dans le coin : rien ne dépasse', e['forme'] == 'panneau' and dedans(e), e); photo('reglages')
     elif CAS == 'panne':
         cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
+        ok('anciens réglages repris', etat()['ias'] == 'muse,claude,chatgpt,duck', etat()['ias'])
     elif CAS == 'site':
         cmd('ouvrir', page='muse'); time.sleep(9)
         r = js("location.host+'|'+document.querySelectorAll('input').length"); ok('muse.ai propose sa connexion', r.startswith('muse.ai|') and r[-1] != '0', r)

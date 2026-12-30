@@ -14,6 +14,7 @@
 #include <QRegion>
 #include <QSaveFile>
 #include <QScreen>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
@@ -117,6 +118,15 @@ void Ile::ouvrirLien(const QString &lien)
         QDesktopServices::openUrl(u);
 }
 
+static void effacer(const QString &session)
+{
+    static const QRegularExpression simple("^[a-z0-9]+(-[a-z0-9]+)*$");
+    if (!simple.match(session).hasMatch()) // jamais le dossier parent
+        return;
+    for (const auto lieu : {QStandardPaths::AppLocalDataLocation, QStandardPaths::CacheLocation})
+        QDir(QStandardPaths::writableLocation(lieu) + "/QtWebEngine/" + session).removeRecursively();
+}
+
 QVariantMap Ile::navigateur() const
 {
     QSettings r("ondine", "ondine");
@@ -127,12 +137,18 @@ QVariantMap Ile::navigateur() const
     return m;
 }
 
-QStringList Ile::ias() const { return QSettings("ondine", "ondine").value("ias/liste").toStringList(); }
+QStringList Ile::ias() const
+{
+    const QSettings r("ondine", "ondine");
+    const QStringList l = r.value("onglets/liste").toStringList();
+    // Avant, Muse et Claude étaient fixes et seules les IA ajoutées étaient enregistrées.
+    return l.isEmpty() ? QStringList{"muse", "claude"} + r.value("ias/liste").toStringList() : l;
+}
 
 void Ile::setIas(const QStringList &l)
 {
     QSettings r("ondine", "ondine");
-    r.setValue("ias/liste", l);
+    r.setValue("onglets/liste", l);
     r.sync();
     emit iasChange();
 }
@@ -143,6 +159,30 @@ void Ile::setDehors(const QString &site, bool oui)
     r.setValue("navigateur/" + site, oui);
     r.sync();
     emit dehorsChange();
+}
+
+QString Ile::session(const QString &nom) const
+{
+    const int n = QSettings("ondine", "ondine").value("sessions/" + nom, 1).toInt();
+    return n > 1 ? nom + '-' + QString::number(n) : nom;
+}
+
+void Ile::oublierSession(const QString &nom)
+{
+    QSettings r("ondine", "ondine");
+    r.setValue("sessions-a-effacer", r.value("sessions-a-effacer").toStringList() << session(nom));
+    r.setValue("sessions/" + nom, r.value("sessions/" + nom, 1).toInt() + 1);
+    r.sync();
+    // Le moteur web écrit encore un peu après la fermeture de la page ; ce qui resterait part au prochain démarrage.
+    QTimer::singleShot(3000, this, [vieille = r.value("sessions-a-effacer").toStringList().last()] { effacer(vieille); });
+}
+
+void Ile::effacerSessions()
+{
+    QSettings r("ondine", "ondine");
+    for (const QString &s : r.value("sessions-a-effacer").toStringList())
+        effacer(s);
+    r.remove("sessions-a-effacer");
 }
 
 QPointF Ile::place() const

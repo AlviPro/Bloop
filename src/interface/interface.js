@@ -4,6 +4,9 @@ const agir = window.ondine.agir
 let e = null            // dernier état reçu
 let prises = null       // sélection en cours sur la page de choix
 let visee = null         // IA choisie dans « Autres IA », pas encore validée
+let menuDe = null        // IA dont les options sont affichées (clic droit sur sa goutte)
+let confirme = false     // « Se déconnecter » attend sa confirmation
+let classement = false   // les onglets se déplacent en les faisant glisser
 let dessine = ''        // évite de redessiner une page inchangée
 
 // Crée un élément ; les textes passent par textContent, jamais par du HTML.
@@ -150,6 +153,22 @@ function barre () {
     icone('✕', 'Fermer (Échap)', () => agir('fermer'))
   ]
 }
+// Options d'un onglet, sous la rangée : par-dessus, elles seraient cachées par le site.
+function options () {
+  if (classement) return [h('span', { classe: 'mot' }, 'Fais glisser les gouttes pour les reclasser.'), bouton('Terminé', () => { classement = false; redessiner() }, 'plein')]
+  const i = menuDe && e.ias.includes(menuDe) && ia(menuDe)
+  if (!i) return []
+  const fermer = () => { menuDe = null; confirme = false }
+  if (confirme) {
+    return [goutte(i.couleur, 26), h('span', { classe: 'mot' }, `Te déconnecter de ${i.nom} ? Il faudra te reconnecter.`),
+      bouton('Annuler', () => { confirme = false; redessiner() }, 'doux'), bouton('Déconnecter', () => { fermer(); redessiner(); agir('deconnecter', i.cle) }, 'plein', { id: 'deconnecter' })]
+  }
+  const seule = e.ias.length < 2, ailleurs = e.dehors[i.cle]
+  return [goutte(i.couleur, 26), h('b', { classe: 'mot' }, i.nom),
+    bouton('Reclasser', () => { fermer(); classement = true; redessiner() }, '', { disabled: seule }),
+    bouton('Se déconnecter', () => { confirme = true; redessiner() }, '', { disabled: !!ailleurs, title: ailleurs ? "Cette IA s'ouvre dans ton navigateur : déconnecte-toi là-bas." : 'Pour changer de compte' }),
+    bouton('Supprimer', () => { fermer(); redessiner(); agir('retirer', i.cle) }, 'negatif', { disabled: seule, title: seule ? 'Il faut garder au moins une IA' : "Supprimer l'onglet" })]
+}
 // Quand les onglets ne tiennent plus, « Autres IA » se réduit à un +, puis seul l'actif garde son nom ; au-delà, la rangée défile.
 function rangerOnglets (defile) {
   const r = $('onglets')
@@ -168,14 +187,16 @@ function mesurer () {
   for (let n = z; n; n = n.offsetParent) { x += n.offsetLeft + (n === z ? 0 : n.clientLeft); y += n.offsetTop + (n === z ? 0 : n.clientTop) }
   agir('zone', { x, y, width: z.offsetWidth, height: z.offsetHeight })
 }
-window.ondine.surEtat(n => {
+function recevoir (n) {
   e = n
+  if (tenu?.leve) return // on redessine une fois l'onglet lâché
   const cle = JSON.stringify(n)
   if (cle === dessine) return
   dessine = cle
   document.body.className = n.forme
   if (n.onglet !== 'choix') prises = null
   if (n.onglet !== 'autres') visee = null
+  if (n.forme !== 'panneau') { menuDe = null; confirme = classement = false }
   if (n.forme === 'pastille') {
     const de = n.annonce ? n.annonceDe : n.onglet, nom = ia(n.onglet)?.nom
     $('pastille').replaceChildren(goutte(couleurDe(de), 32), h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Ondine')))
@@ -184,14 +205,94 @@ window.ondine.surEtat(n => {
   const defile = $('page').querySelector('.grille, .reglages')?.scrollTop ?? 0
   const rangee = $('onglets')?.scrollLeft ?? 0
   $('barre').replaceChildren(...barre().filter(Boolean))
+  $('barre').classList.toggle('classement', classement)
+  $('options').replaceChildren(...options().filter(Boolean))
   rangerOnglets(rangee)
   const page = n.premier || n.onglet === 'choix' ? pageChoix() : n.onglet === 'reglages' ? pageReglages() : n.onglet === 'autres' ? pageAutres() : pageSite()
   $('page').replaceChildren(...page.filter(Boolean))
   const d = $('page').querySelector('.grille, .reglages'); if (d) d.scrollTop = defile
   mesurer()
+}
+const redessiner = () => { dessine = ''; recevoir(e) }
+
+// ---- options et ordre des onglets
+let tenu = null // onglet sous le bouton de la souris : { el, x, prise, leve, bouge }
+const ongletDe = ev => { const o = ev.target.closest?.('[data-onglet]'); return o && o.dataset.onglet !== 'autres' ? o : null }
+const ordre = () => [...document.querySelectorAll('[data-onglet]')].map(o => o.dataset.onglet).filter(c => c !== 'autres')
+function lever () {
+  clearTimeout(tenu.minuteur)
+  tenu.leve = true
+  tenu.el.classList.add('tenu')
+  $('barre').setPointerCapture(tenu.pointeur)
+}
+function lacherOnglet (garder) {
+  if (!tenu) return
+  const t = tenu
+  tenu = null
+  clearTimeout(t.minuteur)
+  if (!t.leve) return
+  if (!t.bouge) classement = true // clic long sans bouger : on passe en mode reclassement
+  else if (garder) { const o = ordre(); e = { ...e, ias: o }; agir('classer', o) }
+  menuDe = null
+  redessiner()
+}
+const b = $('barre')
+b.addEventListener('contextmenu', ev => {
+  ev.preventDefault()
+  const o = ongletDe(ev)
+  if (!o || tenu?.leve) return
+  menuDe = menuDe === o.dataset.onglet ? null : o.dataset.onglet
+  confirme = classement = false
+  redessiner()
 })
+b.addEventListener('pointerdown', ev => {
+  const el = ongletDe(ev)
+  if (ev.button !== 0 || !el || e.ias.length < 2) return
+  tenu = { el, x: ev.clientX, prise: ev.clientX - el.getBoundingClientRect().left, pointeur: ev.pointerId, minuteur: setTimeout(lever, 400) }
+})
+b.addEventListener('pointermove', ev => {
+  if (!tenu) return
+  const loin = Math.abs(ev.clientX - tenu.x) > 5
+  if (!tenu.leve) {
+    if (!loin) return
+    if (!classement) return lacherOnglet() // geste trop court : un clic ordinaire
+    lever()
+  }
+  if (!tenu.bouge && !loin) return
+  tenu.bouge = true
+  const { el } = tenu, r = el.parentElement, cadre = r.getBoundingClientRect()
+  if (ev.clientX < cadre.left + 24) r.scrollLeft -= 12
+  else if (ev.clientX > cadre.right - 24) r.scrollLeft += 12
+  el.style.transform = ''
+  const voisins = [...r.querySelectorAll('[data-onglet]:not(.tenu)')]
+  const suivant = voisins.find(o => { const c = o.getBoundingClientRect(); return o.dataset.onglet === 'autres' || ev.clientX < c.left + c.width / 2 }) ?? null
+  if (el.nextElementSibling !== suivant) r.insertBefore(el, suivant)
+  el.style.transform = `translateX(${ev.clientX - tenu.prise - el.getBoundingClientRect().left}px)`
+})
+b.addEventListener('pointerup', () => { if (tenu?.leve) finGeste = Date.now(); lacherOnglet(true) })
+b.addEventListener('pointercancel', () => lacherOnglet(false))
+let finGeste = 0
+b.addEventListener('click', ev => { // ni la fin d'un geste ni le mode reclassement ne changent d'onglet
+  if (ev.detail && (Date.now() - finGeste < 300 || (classement && ongletDe(ev)))) { ev.stopPropagation(); ev.preventDefault() } else if (ongletDe(ev) || ev.target.closest('.onglet')) { menuDe = null; confirme = false; if ($('options').firstChild && !classement) redessiner() }
+}, true)
+window.addEventListener('blur', () => { if (menuDe) { menuDe = null; confirme = false; redessiner() } }) // clic dans le site
+
+window.ondine.surEtat(recevoir)
 window.addEventListener('resize', mesurer)
-window.addEventListener('keydown', ev => { if (ev.key === 'Escape') agir('fermer') })
+window.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') {
+    if (!menuDe && !classement) return agir('fermer')
+    menuDe = null; confirme = classement = false
+    return redessiner()
+  }
+  const o = classement && ongletDe({ target: document.activeElement }), pas = { ArrowLeft: -1, ArrowRight: 1 }[ev.key]
+  if (!o || !pas) return
+  const l = ordre(), n = l.indexOf(o.dataset.onglet), m = n + pas
+  if (m < 0 || m >= l.length) return
+  ;[l[n], l[m]] = [l[m], l[n]]
+  e = { ...e, ias: l }; agir('classer', l); redessiner()
+  document.querySelector(`[data-onglet=${l[m]}]`).focus()
+})
 document.documentElement.addEventListener('mouseenter', () => { if (e && e.forme === 'languette') agir('survol', true) })
 document.documentElement.addEventListener('mouseleave', () => { if (e && e.forme === 'pastille') agir('survol', false) })
 // La pastille s'ouvre d'un clic et se déplace en glissant ; quelques pixels de marge séparent les deux gestes.

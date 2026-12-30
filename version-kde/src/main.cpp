@@ -38,6 +38,19 @@ public:
     QNetworkAccessManager *create(QObject *parent) override { return new SansReseau(parent); }
 };
 
+// Pour les essais : un élément visible retrouvé par son nom, où qu'il soit.
+static QQuickItem *chercher(QQuickItem *i, const QString &nom)
+{
+    if (!i->isVisible())
+        return nullptr;
+    if (i->objectName() == nom)
+        return i;
+    for (QQuickItem *e : i->childItems())
+        if (QQuickItem *r = chercher(e, nom))
+            return r;
+    return nullptr;
+}
+
 int main(int argc, char **argv)
 {
     // QtWebEngine doit être initialisé avant QApplication. Appel par nom : le paquet de développement
@@ -74,6 +87,7 @@ int main(int argc, char **argv)
     Theme theme;
     Agents agents;
     Integrations integrations;
+    Ile::effacerSessions();
     Ile ile;
     QString erreur;
     if (!agents.ecouter(&erreur))
@@ -127,12 +141,21 @@ int main(int argc, char **argv)
                 const auto type = g == "appuyer" ? QEvent::MouseButtonPress : g == "relacher" ? QEvent::MouseButtonRelease : QEvent::MouseMove;
                 QMouseEvent e(type, p, fenetre->mapToGlobal(p), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
                               g == "appuyer" || g == "glisser" ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                if (g == "droit") {
+                    for (const auto t : {QEvent::MouseButtonPress, QEvent::MouseButtonRelease}) {
+                        QMouseEvent d(t, p, fenetre->mapToGlobal(p), Qt::RightButton, t == QEvent::MouseButtonPress ? Qt::RightButton : Qt::NoButton, Qt::NoModifier);
+                        QCoreApplication::sendEvent(fenetre, &d);
+                    }
+                    return;
+                }
                 QCoreApplication::sendEvent(fenetre, &e);
             } else if (q == "etat") {
                 const auto *i = fenetre->findChild<QQuickItem *>("ile");
+                const auto *c = chercher(fenetre->contentItem(), o["cible"].toString("ile"));
+                const QPointF m = c ? c->mapToScene(QPointF(c->width() / 2, c->height() / 2)) : QPointF(-1, -1);
                 ile.ecrireEssai(o["sortie"].toString(), QJsonDocument(QJsonObject{{"x", i->x()}, {"y", i->y()}, {"l", i->width()}, {"h", i->height()},
                     {"forme", fenetre->property("forme").toString()}, {"onglet", fenetre->property("onglet").toString()}, {"ias", ile.ias().join(',')},
-                    {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
+                    {"cx", m.x()}, {"cy", m.y()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
             } else if (q == "suivi")
                 integrations.basculer(o["agent"].toString(), o["oui"].toBool());
         }

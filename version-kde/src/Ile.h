@@ -15,7 +15,7 @@ class Ile : public QObject
     Q_PROPERTY(bool demarrageAuto READ demarrageAuto WRITE setDemarrageAuto NOTIFY demarrageAutoChange)
     // Site ouvert dans une fenêtre du navigateur plutôt que dans l'île.
     Q_PROPERTY(QVariantMap navigateur READ navigateur NOTIFY dehorsChange) // IA -> oui ou non
-    // IA ajoutées depuis « Autres IA », dans l'ordre de leurs onglets.
+    // IA qui ont un onglet, dans l'ordre.
     Q_PROPERTY(QStringList ias READ ias WRITE setIas NOTIFY iasChange)
     Q_PROPERTY(QUrl adresseMuse READ adresseMuse CONSTANT)
     Q_PROPERTY(QUrl adresseClaude READ adresseClaude CONSTANT)
@@ -31,6 +31,10 @@ public:
     QVariantMap navigateur() const;
     QStringList ias() const;
     void setIas(const QStringList &l);
+    // Dossier de session d'une page. Se déconnecter en donne un neuf : l'ancien est effacé une fois la page fermée.
+    Q_INVOKABLE QString session(const QString &nom) const;
+    Q_INVOKABLE void oublierSession(const QString &nom);
+    static void effacerSessions();
     Q_INVOKABLE QUrl adresseAutre(const QString &site) const;
     Q_INVOKABLE void setDehors(const QString &site, bool oui);
     Q_INVOKABLE void ouvrirFenetre(const QUrl &adresse);

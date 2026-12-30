@@ -28,18 +28,22 @@ Window {
     property bool glisse: false // l'île est en train d'être déplacée
     readonly property real hautPanneau: Math.min(800, height - 40)
     readonly property bool dialogue: site?.dialogue ?? false
-    // Une IA ajoutée depuis « Autres IA » a son onglet, comme Muse et Claude.
-    readonly property var mesIas: Ile.ias.filter((c, i, l) => Ias.CATALOGUE.some(x => x.cle === c) && l.indexOf(c) === i)
+    // Les IA qui ont un onglet, dans l'ordre.
+    readonly property var mesIas: Ile.ias.filter((c, i, l) => Ias.trouver(c) && l.indexOf(c) === i)
     property var ouvertes: []     // IA ajoutées dont le site est chargé, la plus récente en dernier
     readonly property int ouvertesMax: 3 // pour ménager la mémoire
     readonly property var ia: Ias.trouver(onglet) // null dans « Autres IA » et les réglages
     readonly property bool dehors: !!ia && Ias.dehors(Ile.navigateur, onglet)
-    readonly property bool ajoutee: mesIas.includes(onglet)
+    readonly property bool ajoutee: Ias.CATALOGUE.some(i => i.cle === onglet) // sa page est dans « sites »
     readonly property Loader web: onglet === "muse" ? pageMuse : onglet === "claude" ? webClaude
         : sites.count ? sites.itemAt(Ias.CATALOGUE.findIndex(i => i.cle === onglet)) : null
     readonly property Item site: dehors ? null : web?.item?.site ?? null
     function adresseDe(cle) { return cle === "muse" ? Ile.adresseMuse : cle === "claude" ? Ile.adresseClaude : Ile.adresseAutre(Ias.trouver(cle).url) }
-    property string onglet: "muse"
+    property string onglet: mesIas[0]
+    property string options: ""      // IA dont les options sont affichées (clic droit sur sa goutte)
+    property bool confirme: false    // « Se déconnecter » attend sa confirmation
+    property bool classement: false  // les onglets se déplacent en les faisant glisser
+    function replierOptions() { options = ""; confirme = false; classement = false }
     property string annonce: ""
     property string annonceDe: "claude"
     // Couleur de la goutte : celle de l'IA dont il est question.
@@ -54,7 +58,7 @@ Window {
 
     function ouvrir(page) {
         if (page === "agents") { onglet = "claude"; pageClaude.sessions = true }
-        else if (["muse", "claude", "autres", "reglages", ...mesIas].includes(page)) { onglet = page; if (page === "claude") pageClaude.sessions = false }
+        else if (["autres", "reglages", ...mesIas].includes(page)) { onglet = page; if (page === "claude") pageClaude.sessions = false }
         ouvert = true
         annonce = ""
         if (ia && !dehors) {
@@ -68,16 +72,39 @@ Window {
     Timer {
         id: lancement
         interval: 40
-        onTriggered: if (f.ajoutee && !f.dehors) f.ouvertes = [...f.ouvertes.filter(c => c !== f.onglet), f.onglet].slice(-f.ouvertesMax)
+        onTriggered: if (f.ajoutee && !f.dehors && f.mesIas.includes(f.onglet)) f.ouvertes = [...f.ouvertes.filter(c => c !== f.onglet), f.onglet].slice(-f.ouvertesMax)
     }
     function ajouter(cle) {
         if (!mesIas.includes(cle)) Ile.ias = [...mesIas, cle]
         choisir(cle)
     }
+    function decharger(cle) {
+        if (cle === "muse") pageMuse.active = false
+        else if (cle === "claude") webClaude.active = false
+        else ouvertes = ouvertes.filter(c => c !== cle)
+    }
+    // La connexion est gardée : l'IA se retrouve telle quelle si on la rajoute.
     function retirer(cle) {
-        if (onglet === cle) onglet = "muse"
-        ouvertes = ouvertes.filter(c => c !== cle)
-        Ile.ias = mesIas.filter(c => c !== cle)
+        const n = mesIas.indexOf(cle), reste = mesIas.filter(c => c !== cle)
+        if (n < 0 || !reste.length) return
+        replierOptions()
+        if (onglet === cle) onglet = reste[Math.min(n, reste.length - 1)]
+        decharger(cle)
+        Ile.ias = reste
+    }
+    function classer(liste) {
+        Ile.ias = liste
+        onglets.brouillon = null
+    }
+    // Repart d'une session vide pour cette IA seulement, puis rouvre son site pour changer de compte.
+    function deconnecter(cle) {
+        replierOptions()
+        if (Ias.dehors(Ile.navigateur, cle)) return
+        decharger(cle)
+        Ile.oublierSession(cle === "muse" || cle === "claude" ? cle : "ia-" + cle)
+        if (cle === "claude") pageClaude.sessions = false
+        if (onglet !== cle) onglet = cle
+        else ouvrir("")
     }
     // Un onglet réglé sur le navigateur ouvre directement sa fenêtre.
     function choisir(nom) {
@@ -96,7 +123,7 @@ Window {
         Ile.setDehors(nom, false)
         ouvrir(nom)
     }
-    function fermer() { ouvert = false }
+    function fermer() { ouvert = false; replierOptions() }
     // Tout près d'un bord ou du milieu, l'île s'y colle.
     function lacher() {
         if (!glisse) return
@@ -109,11 +136,11 @@ Window {
     function tracer() { Ile.zone(f, ile.x, ile.y, ile.width, ile.height, ile.radius) }
     // Un clic ailleurs referme le panneau, sauf pendant le choix d'un fichier.
     onActiveChanged: if (!active && ouvert && !f.dialogue) replis.restart(); else replis.stop()
-    onOngletChanged: Qt.callLater(suivre) // une fois à jour ce qui dépend de l'onglet
+    onOngletChanged: { options = ""; confirme = false; Qt.callLater(suivre) } // suivre : une fois à jour ce qui dépend de l'onglet
     function suivre() { if (ouvert) ouvrir("") }
     Timer { id: replis; interval: 150; onTriggered: if (!f.active && !f.dialogue) f.fermer() }
     Timer { id: finAnnonce; interval: 6000; onTriggered: f.annonce = "" }
-    Shortcut { sequence: "Escape"; onActivated: f.fermer() }
+    Shortcut { sequence: "Escape"; onActivated: f.options || f.classement ? f.replierOptions() : f.fermer() }
 
     Connections {
         target: Ile
@@ -290,29 +317,93 @@ Window {
                         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                         onWheel: e => rangee.contentX = Math.max(0, Math.min(rangee.contentWidth - rangee.width, rangee.contentX - (e.angleDelta.y || e.angleDelta.x) / 2))
                     }
-                    Row {
+                    Item {
                         id: onglets
-                        spacing: 4
-                        Onglet {
-                            text: "Muse"; actif: f.onglet === "muse"; serre: !actif && rangee.niveau > 1
-                            onClicked: f.choisir("muse")
+                        readonly property int spacing: 4
+                        property var brouillon: null // ordre provisoire, pendant qu'on déplace un onglet
+                        readonly property var ordre: brouillon ?? f.mesIas
+                        property string tenu: ""
+                        property real xTenu: 0
+                        property int version: 0 // change quand les onglets sont recréés
+                        height: 42
+                        width: plus.visible ? plus.x + plus.width : plus.x - spacing
+                        function largeur(c) { return version >= 0 ? lesOnglets.itemAt(f.mesIas.indexOf(c))?.width ?? 0 : 0 }
+                        function xDe(c) {
+                            let x = 0
+                            for (const o of ordre) { if (o === c) break; x += largeur(o) + spacing }
+                            return x
                         }
-                        Onglet {
-                            text: "Claude"; couleur: "orange"; actif: f.onglet === "claude"; serre: !actif && rangee.niveau > 1
-                            humeur: f.aDemande ? "alerte" : f.occupe ? "pense" : "veille"
-                            onClicked: f.choisir("claude")
+                        // L'onglet tenu prend la place dont le début est le plus proche de lui.
+                        function deplacer(x) {
+                            xTenu = Math.max(0, Math.min(plus.x - largeur(tenu), x))
+                            const autres = ordre.filter(c => c !== tenu)
+                            let k = 0, debut = 0, ecart = Infinity
+                            for (let i = 0; i <= autres.length; i++) {
+                                if (Math.abs(xTenu - debut) < ecart) { ecart = Math.abs(xTenu - debut); k = i }
+                                if (i < autres.length) debut += largeur(autres[i]) + spacing
+                            }
+                            brouillon = [...autres.slice(0, k), tenu, ...autres.slice(k)]
                         }
                         Repeater {
+                            id: lesOnglets
                             model: f.mesIas
+                            onItemAdded: onglets.version++
                             Onglet {
+                                id: o
                                 required property string modelData
+                                objectName: "onglet-" + modelData
+                                x: tenu ? onglets.xTenu : onglets.xDe(modelData)
+                                z: tenu ? 1 : 0
+                                Behavior on x { enabled: onglets.tenu !== "" && !o.tenu; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
                                 text: Ias.trouver(modelData).nom; couleur: Ias.couleur(modelData)
                                 actif: f.onglet === modelData; serre: !actif && rangee.niveau > 1
-                                onClicked: f.choisir(modelData)
+                                humeur: modelData !== "claude" ? "veille" : f.aDemande ? "alerte" : f.occupe ? "pense" : "veille"
+                                remue: f.classement; tenu: onglets.tenu === modelData
+                                onClicked: f.choisir(modelData) // au clavier ; la souris passe par la zone ci-dessous
+                                // Clic : ouvrir. Clic droit : options. Clic long, ou mode Reclasser : déplacer.
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: o.tenu ? Qt.ClosedHandCursor : f.classement ? Qt.OpenHandCursor : Qt.PointingHandCursor
+                                    pressAndHoldInterval: 400
+                                    preventStealing: o.tenu || f.classement
+                                    property real prise
+                                    property bool bouge
+                                    function lever() { onglets.xTenu = o.x; onglets.tenu = o.modelData }
+                                    onPressed: s => { bouge = false; prise = s.x }
+                                    onPressAndHold: s => { if (s.button === Qt.LeftButton && f.mesIas.length > 1) lever(); else s.accepted = false }
+                                    onPositionChanged: s => {
+                                        if (!(pressedButtons & Qt.LeftButton)) return
+                                        if (!bouge && Math.abs(s.x - prise) <= 5) return
+                                        if (!o.tenu) { if (!f.classement || f.mesIas.length < 2) return; lever() }
+                                        bouge = true
+                                        const p = mapToItem(onglets, s.x, 0).x, vue = p - rangee.contentX
+                                        const fin = Math.max(0, rangee.contentWidth - rangee.width)
+                                        if (vue < 24) rangee.contentX = Math.max(0, rangee.contentX - 12)
+                                        else if (vue > rangee.width - 24) rangee.contentX = Math.min(fin, rangee.contentX + 12)
+                                        onglets.deplacer(p - prise)
+                                    }
+                                    onReleased: {
+                                        if (!o.tenu) return
+                                        onglets.tenu = ""
+                                        f.options = ""; f.confirme = false
+                                        if (bouge) Qt.callLater(f.classer, onglets.ordre)
+                                        else f.classement = true // clic long sans bouger
+                                    }
+                                    onCanceled: if (o.tenu) { onglets.tenu = ""; onglets.brouillon = null }
+                                    onClicked: s => {
+                                        if (s.button === Qt.RightButton) {
+                                            const c = f.options === o.modelData ? "" : o.modelData
+                                            f.replierOptions(); f.options = c
+                                        } else if (!bouge && !f.classement) { f.options = ""; f.confirme = false; f.choisir(o.modelData) }
+                                    }
+                                }
                             }
                         }
                         Onglet {
                             id: plus
+                            objectName: "onglet-autres"
+                            x: onglets.xDe("")
                             visible: pageAutres.restantes.length > 0
                             text: "Autres IA"; court: "+"; couleur: "verte"; actif: f.onglet === "autres"; serre: !actif && rangee.niveau > 0
                             onClicked: f.choisir("autres")
@@ -335,6 +426,35 @@ Window {
                     onClicked: f.onglet = "reglages"
                 }
                 Bouton { text: "✕"; leftPadding: 10; rightPadding: 10; encre: Theme.texteDoux; aide: "Fermer (Échap)"; onClicked: f.fermer() }
+            }
+            // Options d'un onglet, ou mode reclassement
+            Rectangle {
+                id: bande
+                readonly property var ia: Ias.trouver(f.options)
+                readonly property bool ailleurs: !!ia && Ias.dehors(Ile.navigateur, f.options)
+                readonly property bool seule: f.mesIas.length < 2
+                Layout.fillWidth: true
+                visible: f.classement || !!ia
+                implicitHeight: 50
+                radius: 16
+                color: Theme.sombre ? Qt.alpha(Theme.relief, 0.65) : Qt.alpha(Theme.surface, 0.95)
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 14; rightMargin: 10 }
+                    spacing: 4
+                    Goutte { visible: !f.classement; Layout.preferredWidth: 26; Layout.preferredHeight: 26; Layout.rightMargin: 6; couleur: bande.ia?.couleur ?? "bleue" }
+                    Text {
+                        Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.texte; font.pointSize: 9.5
+                        font.weight: f.classement || f.confirme ? Font.Normal : Font.DemiBold
+                        text: f.classement ? "Fais glisser les gouttes pour les reclasser." : f.confirme ? "Te déconnecter de " + bande.ia?.nom + " ? Il faudra te reconnecter."
+                            : (bande.ia?.nom ?? "") + (bande.ailleurs ? " · ouverte dans ton navigateur" : "")
+                    }
+                    Bouton { objectName: "termine"; visible: f.classement; text: "Terminé"; plein: true; onClicked: f.classement = false }
+                    Bouton { objectName: "reclasser"; visible: !f.classement && !f.confirme; enabled: !bande.seule; text: "Reclasser"; onClicked: { f.replierOptions(); f.classement = true } }
+                    Bouton { objectName: "deconnexion"; visible: !f.classement && !f.confirme; enabled: !bande.ailleurs; text: "Se déconnecter"; aide: "Pour changer de compte"; onClicked: f.confirme = true }
+                    Bouton { objectName: "supprimer"; visible: !f.classement && !f.confirme; enabled: !bande.seule; text: "Supprimer"; encre: Theme.negatif; onClicked: f.retirer(f.options) }
+                    Bouton { visible: f.confirme; text: "Annuler"; encre: Theme.texteDoux; onClicked: f.confirme = false }
+                    Bouton { objectName: "deconnecter"; visible: f.confirme; text: "Déconnecter"; plein: true; onClicked: f.deconnecter(f.options) }
+                }
             }
             Rectangle {
                 Layout.fillWidth: true
@@ -451,7 +571,7 @@ Window {
             keys: ["text/uri-list"]
             // Une fois l'île ouverte, c'est la page web qui reçoit le fichier.
             enabled: !f.ouvert
-            onEntered: if (!f.ouvert) f.ouvrir(f.onglet === "reglages" ? "muse" : "")
+            onEntered: if (!f.ouvert) f.ouvrir(f.onglet === "reglages" ? f.mesIas[0] : "")
         }
     }
 }

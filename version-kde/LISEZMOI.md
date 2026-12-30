@@ -1,7 +1,7 @@
 # Ondine
 
-Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un onglet pour muse.ai (goutte bleue),
-un pour claude.ai (goutte orange), et un pour chaque IA que tu ajoutes, à sa couleur. Il suit les couleurs du thème ArchEpure Tahoe, jour et nuit.
+Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un onglet par IA, avec une goutte
+à sa couleur : muse.ai et claude.ai au départ, puis celles que tu ajoutes. Il suit les couleurs du thème ArchEpure Tahoe, jour et nuit.
 
 ## Installer
 
@@ -12,7 +12,9 @@ un pour claude.ai (goutte orange), et un pour chaque IA que tu ajoutes, à sa co
 - **Languette** sous la barre du haut : survole-la, puis clique pour ouvrir.
 - **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Ondine retient sa place ; un réglage (⚙) la ramène en haut.
 - **Muse** et **Claude** : les sites muse.ai et claude.ai dans l'île. Connecte-toi une fois à chacun, la session est conservée. ⟳ recharge, ↗ ouvre ton navigateur, Échap ferme.
-- **Autres IA** : touche une goutte, puis *Valider* ; l'IA reçoit son propre onglet et garde sa connexion. Pour le retirer : ⚙ › *Retirer*. La liste et les couleurs sont dans `qml/Ias.js`.
+- **Autres IA** : touche une goutte, puis *Valider* ; l'IA reçoit son propre onglet et garde sa connexion. La liste et les couleurs sont dans `qml/Ias.js`.
+- **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet. Supprimer garde la connexion ; se déconnecter l'efface de cet ordinateur, pour cette IA seulement.
+- **Reclasser** : garde le clic gauche appuyé sur une goutte, puis fais-la glisser.
 - **Connexion dans l'île** : saisis ton e-mail, ouvre le message reçu dans ton navigateur, copie le lien ou le code, puis « Coller le lien ou le code ».
 - **Connexion par le navigateur** : dans ⚙, « Ouvrir Claude (ou Muse) dans le navigateur » utilise une fenêtre de ton navigateur et sa connexion.
 - **Claude › Terminaux** : tes sessions lancées dans un terminal. Active le suivi dans les réglages (⚙) ; seules les sessions ouvertes ensuite apparaissent.
@@ -31,7 +33,7 @@ Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauv
 
     cmake --build build && python3 tests/essai.py build /tmp/essais relais
 
-Cas : `relais`, `config`, `web`, `navigateur`, `autres`, `panne`, `deplacer`, `site` (en ligne), `captures-jour`, `captures-nuit`.
+Cas : `relais`, `config`, `web`, `navigateur`, `autres`, `options`, `panne`, `deplacer`, `site` (en ligne), `captures-jour`, `captures-nuit`.
 Hors écran, la page web apparaît blanche dans les captures : c'est une limite du mode de test.
 
 ## Origine

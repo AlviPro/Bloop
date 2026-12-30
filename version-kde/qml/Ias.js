@@ -1,5 +1,5 @@
 .pragma library
-// Les IA que l'on peut ajouter, et la palette des gouttes. Muse et Claude ont leurs onglets fixes.
+// Les IA proposées, et la palette des gouttes. Muse et Claude ont leurs propres pages dans Main.qml.
 
 // Clair, moyen, foncé. Le vert est réservé à l'onglet « Autres IA ».
 var TEINTES = {
@@ -12,7 +12,7 @@ var TEINTES = {
 }
 // Connexions déléguées, communes à la plupart des sites.
 var COMPTES = ["accounts.google.com", "appleid.apple.com", "login.live.com", "login.microsoftonline.com", "github.com"]
-var FIXES = [{ cle: "muse", nom: "Muse", couleur: "bleue" }, { cle: "claude", nom: "Claude", couleur: "orange" }]
+var FIXES = [{ cle: "muse", nom: "Muse", par: "Meta", note: "Ton agent personnel", couleur: "bleue" }, { cle: "claude", nom: "Claude", par: "Anthropic", note: "Écriture, code et analyse", couleur: "orange" }]
 var CATALOGUE = [
     { cle: "chatgpt", nom: "ChatGPT", par: "OpenAI", note: "La plus utilisée, polyvalente", couleur: "grise", url: "https://chatgpt.com/", domaines: ["chatgpt.com", "openai.com"] },
     { cle: "gemini", nom: "Gemini", par: "Google", note: "Compte Google : navigateur conseillé", couleur: "violette", url: "https://gemini.google.com/", domaines: ["google.com"] },
@@ -29,6 +29,7 @@ var CATALOGUE = [
     { cle: "huggingchat", nom: "HuggingChat", par: "Hugging Face", note: "Modèles ouverts", couleur: "ambre", url: "https://huggingface.co/chat/", domaines: ["huggingface.co"] },
     { cle: "metaai", nom: "Meta AI", par: "Meta", note: "Assistant grand public de Meta", couleur: "marine", url: "https://www.meta.ai/", domaines: ["meta.ai", "meta.com", "facebook.com", "instagram.com"] }
 ]
+function toutes() { return FIXES.concat(CATALOGUE) }
 function trouver(cle) { return CATALOGUE.find(i => i.cle === cle) ?? FIXES.find(i => i.cle === cle) ?? null }
 function couleur(cle) { return cle === "autres" ? "verte" : trouver(cle)?.couleur ?? "bleue" }
 function foncee(c) { return (TEINTES[c] ?? TEINTES.bleue)[2] }
