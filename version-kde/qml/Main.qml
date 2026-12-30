@@ -6,8 +6,9 @@ import org.kde.layershell 1.0 as LayerShell
 
 Window {
     id: f
-    width: 660
-    height: 850
+    // La surface couvre l'écran (hors barres) et l'île se déplace dedans ; KWin impose la vraie taille.
+    width: 1280
+    height: 900
     color: "transparent"
     flags: Qt.FramelessWindowHint
     title: "Ondine"
@@ -15,13 +16,16 @@ Window {
     LayerShell.Window.scope: "ondine"
     LayerShell.Window.screen: Ile.ecran
     LayerShell.Window.layer: LayerShell.Window.LayerTop
-    LayerShell.Window.anchors: LayerShell.Window.AnchorTop
+    LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     LayerShell.Window.exclusionZone: 0
     LayerShell.Window.keyboardInteractivity: ouvert ? LayerShell.Window.KeyboardInteractivityOnDemand : LayerShell.Window.KeyboardInteractivityNone
     Component.onCompleted: Ile.afficher(f)
     onVisibleChanged: if (visible) Qt.callLater(tracer)
 
     property bool ouvert: false
+    property point place: Ile.place
+    property bool glisse: false // l'île est en train d'être déplacée
+    readonly property real hautPanneau: Math.min(800, height - 40)
     readonly property bool dialogue: (pageMuse.item?.site?.dialogue || webClaude.item?.site?.dialogue || pageAutres.site?.dialogue) ?? false
     readonly property bool dehors: onglet === "claude" ? Ile.claudeDehors : onglet === "muse" && Ile.museDehors
     readonly property Loader web: onglet === "claude" ? webClaude : pageMuse
@@ -37,7 +41,7 @@ Window {
     readonly property bool occupe: Agents.actifs > 0
     // languette | pastille | carte | panneau
     readonly property string forme: ouvert ? "panneau" : aDemande ? "carte"
-        : (occupe || annonce || survol.hovered || depot.containsDrag) ? "pastille" : "languette"
+        : (glisse || occupe || annonce || survol.hovered || depot.containsDrag) ? "pastille" : "languette"
     readonly property string humeur: aDemande ? "alerte" : annonce ? "content" : occupe ? "pense" : "veille"
 
     function ouvrir(page) {
@@ -70,6 +74,14 @@ Window {
         ouvrir(nom)
     }
     function fermer() { ouvert = false }
+    // Tout près d'un bord ou du milieu, l'île s'y colle.
+    function lacher() {
+        if (!glisse) return
+        const coller = (n, libre, reperes) => reperes.find(r => Math.abs(n - r) * libre < 16) ?? n
+        Ile.place = Qt.point(coller(place.x, width - ile.width, [0, 0.5, 1]), coller(place.y, height - ile.height, [0, 1]))
+        glisse = false
+    }
+    Connections { target: Ile; function onPlaceChange() { f.place = Ile.place } }
     function annoncer(t, de) { if (!ouvert) { annonceDe = de; annonce = t; finAnnonce.restart() } }
     function tracer() { Ile.zone(f, ile.x, ile.y, ile.width, ile.height, ile.radius) }
     // Un clic ailleurs referme le panneau, sauf pendant le choix d'un fichier.
@@ -89,31 +101,36 @@ Window {
 
     // Ombre évidée sous l'île, pour ne pas griser le verre translucide.
     Item {
-        anchors.fill: parent
+        id: ombre
+        readonly property int bord: 34
+        x: ile.x - bord; y: ile.y - bord; width: ile.width + 2 * bord; height: ile.height + 2 * bord
         visible: f.forme !== "languette"
         layer.enabled: visible
         layer.effect: MultiEffect { maskEnabled: true; maskInverted: true; maskSource: trou; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
         RectangularShadow {
-            x: ile.x; y: ile.y; width: ile.width; height: ile.height
+            x: ombre.bord; y: ombre.bord; width: ile.width; height: ile.height
             radius: ile.radius; blur: 22; spread: 0; offset.y: 5
             color: Qt.rgba(0.08, 0.12, 0.25, Theme.sombre ? 0.5 : 0.26)
         }
     }
     Item {
         id: trou
-        anchors.fill: parent
+        anchors.fill: ombre
         layer.enabled: true
         visible: false
-        Rectangle { x: ile.x; y: ile.y; width: ile.width; height: ile.height; radius: ile.radius }
+        Rectangle { x: ombre.bord; y: ombre.bord; width: ile.width; height: ile.height; radius: ile.radius }
     }
 
     Rectangle {
         id: ile
-        anchors.horizontalCenter: parent.horizontalCenter
-        y: f.forme === "languette" ? 0 : 6
+        objectName: "ile"
+        // Mêmes proportions pour toutes les formes : rien ne sort de l'écran, et la pastille recouvre toujours la languette.
+        property real marge: f.forme === "languette" ? 0 : 6
+        x: marge + Math.max(0, f.width - 2 * marge - width) * f.place.x
+        y: marge + Math.max(0, f.height - 2 * marge - height) * f.place.y
         width: ({ languette: 92, pastille: 300, carte: 460, panneau: 620 })[f.forme]
         height: f.forme === "languette" ? 7 : f.forme === "pastille" ? 46
-              : f.forme === "carte" ? carte.implicitHeight + 36 : 800
+              : f.forme === "carte" ? carte.implicitHeight + 36 : f.hautPanneau
         radius: f.forme === "languette" ? 3.5 : f.forme === "pastille" ? 23 : 26
         // Assez opaque pour rester lisible sur une fenêtre de teinte opposée ; KWin floute ce qui passe derrière.
         color: Qt.alpha(Theme.fond, f.forme === "languette" ? 0.85 : Theme.sombre ? 0.86 : 0.89)
@@ -122,17 +139,21 @@ Window {
         Behavior on width { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         Behavior on radius { NumberAnimation { duration: 260 } }
-        Behavior on y { NumberAnimation { duration: 200 } }
+        Behavior on marge { NumberAnimation { duration: 200 } }
         onWidthChanged: f.tracer()
         onHeightChanged: f.tracer()
+        onXChanged: f.tracer()
         onYChanged: f.tracer()
         onRadiusChanged: f.tracer()
 
-        HoverHandler {
-            id: survol
-            onPointChanged: goutte.regard = Qt.point(
-                Math.max(-1, Math.min(1, (point.position.x - 30) / 160)), Math.max(-1, Math.min(1, (point.position.y - 24) / 160)))
-            onHoveredChanged: if (!hovered) goutte.regard = Qt.point(0, 0)
+        Item {
+            anchors { fill: parent; margins: f.forme === "languette" ? 0 : -6 } // jusqu'au bord de l'écran, où était la languette
+            HoverHandler {
+                id: survol
+                onPointChanged: goutte.regard = Qt.point(
+                    Math.max(-1, Math.min(1, (point.position.x - 36) / 160)), Math.max(-1, Math.min(1, (point.position.y - 30) / 160)))
+                onHoveredChanged: if (!hovered) goutte.regard = Qt.point(0, 0)
+            }
         }
 
         // Vagues, découpées aux coins de l'île
@@ -161,8 +182,23 @@ Window {
         MouseArea {
             anchors.fill: parent
             enabled: !f.ouvert && !f.aDemande
-            cursorShape: Qt.PointingHandCursor
-            onClicked: f.ouvrir(Agents.actifs > 0 ? "agents" : f.annonce ? f.annonceDe : "")
+            cursorShape: f.glisse ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+            // Un clic ouvre l'île ; au-delà de quelques pixels, le geste la déplace.
+            property point prise
+            property point depart
+            property bool bouge: false
+            onPressed: m => { bouge = false; prise = Qt.point(m.x, m.y); depart = mapToItem(f.contentItem, m.x, m.y) }
+            onPositionChanged: m => {
+                if (!pressed) return
+                const p = mapToItem(f.contentItem, m.x, m.y)
+                if (!bouge && Math.hypot(p.x - depart.x, p.y - depart.y) <= 5) return
+                bouge = f.glisse = true
+                const part = (n, libre) => Math.max(0, Math.min(1, (n - ile.marge) / Math.max(1, libre - 2 * ile.marge)))
+                f.place = Qt.point(part(p.x - prise.x, f.width - ile.width), part(p.y - prise.y, f.height - ile.height))
+            }
+            onReleased: f.lacher()
+            onCanceled: f.lacher()
+            onClicked: if (!bouge) f.ouvrir(Agents.actifs > 0 ? "agents" : f.annonce ? f.annonceDe : "")
             Accessible.role: Accessible.Button
             Accessible.name: "Ouvrir Ondine"
         }
@@ -196,9 +232,9 @@ Window {
         // ---- panneau
         ColumnLayout {
             x: 16; y: 12
-            width: 588; height: 800 - 28
+            width: 588; height: f.hautPanneau - 28
             visible: f.forme === "panneau"
-            opacity: ile.height > 480 ? 1 : 0
+            opacity: ile.height > f.hautPanneau * 0.6 ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 130 } }
             spacing: 10
             RowLayout {

@@ -10,6 +10,7 @@ claude.ai (goutte orange) et un choix d'autres IA (goutte verte). Il suit les co
 ## Utiliser
 
 - **Languette** sous la barre du haut : survole-la, puis clique pour ouvrir.
+- **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Ondine retient sa place ; un réglage (⚙) la ramène en haut.
 - **Muse** et **Claude** : les sites muse.ai et claude.ai dans l'île. Connecte-toi une fois à chacun, la session est conservée. ⟳ recharge, ↗ ouvre ton navigateur, Échap ferme.
 - **Autres IA** : choisis-en une dans la grille ; chacune garde sa connexion. La liste est dans `qml/PageAutres.qml`.
 - **Connexion dans l'île** : saisis ton e-mail, ouvre le message reçu dans ton navigateur, copie le lien ou le code, puis « Coller le lien ou le code ».
@@ -30,7 +31,7 @@ Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauv
 
     cmake --build build && python3 tests/essai.py build /tmp/essais relais
 
-Cas : `relais`, `config`, `web`, `panne`, `site` (en ligne), `captures-jour`, `captures-nuit`.
+Cas : `relais`, `config`, `web`, `panne`, `deplacer`, `site` (en ligne), `captures-jour`, `captures-nuit`.
 Hors écran, la page web apparaît blanche dans les captures : c'est une limite du mode de test.
 
 ## Origine

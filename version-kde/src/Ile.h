@@ -1,5 +1,6 @@
 #pragma once
 #include <QObject>
+#include <QPointF>
 #include <QPointer>
 #include <QQuickWindow>
 #include <QScreen>
@@ -17,6 +18,8 @@ class Ile : public QObject
     Q_PROPERTY(bool autresDehors READ autresDehors NOTIFY dehorsChange)
     Q_PROPERTY(QUrl adresseMuse READ adresseMuse CONSTANT)
     Q_PROPERTY(QUrl adresseClaude READ adresseClaude CONSTANT)
+    // Place de l'île : proportion de la largeur et de la hauteur libres, (0.5, 0) = en haut au milieu.
+    Q_PROPERTY(QPointF place READ place WRITE setPlace NOTIFY placeChange)
     Q_PROPERTY(QScreen *ecran MEMBER m_ecran NOTIFY ecranChange)
 public:
     using QObject::QObject;
@@ -33,11 +36,14 @@ public:
     Q_INVOKABLE QString pressePapiers() const;
     QUrl adresseMuse() const;
     QUrl adresseClaude() const;
+    QPointF place() const;
+    void setPlace(const QPointF &p);
     bool demarrageAuto() const;
     void setDemarrageAuto(bool oui);
 signals:
     void demarrageAutoChange();
     void ecranChange();
+    void placeChange();
     void dehorsChange();
     void demandeOuverture(const QString &page);
     void demandeFermeture();

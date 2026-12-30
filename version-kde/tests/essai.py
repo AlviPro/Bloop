@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Essais de bout en bout d'Ondine, dans un HOME jetable.
-usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|panne|site|captures-jour|captures-nuit>
+usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|panne|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -149,6 +149,30 @@ try:
         cmd('dehors', site='autres', oui=True); time.sleep(.5); ok('vue libérée en mode navigateur', js('1', 1.5, 'ia-chatgpt') == '')
         cmd('ouvrir', page='reglages'); photo('reglages')
         cmd('quitter'); app.wait(8); ok('arrêt propre', app.returncode == 0, app.returncode)
+    elif CAS == 'deplacer':
+        def etat():
+            global nojs
+            nojs += 1; f = f'{T}/etat{nojs}'; time.sleep(.6); cmd('etat', sortie=f); time.sleep(.1); return json.load(open(f))
+        def souris(g, x, y): cmd('souris', geste=g, x=x, y=y)
+        def proche(a, b): return abs(a - b) <= 1
+        def dedans(e): return e['x'] >= 0 and e['y'] >= 0 and e['x'] + e['l'] <= e['L'] and e['y'] + e['h'] <= e['H']
+        def glisser(x, y):  # amène le coin de la pastille en x, y ; la souris la tient en 60, 20
+            e = etat(); souris('bouger', e['x'] + 40, e['y'] + 3); e = etat()
+            souris('appuyer', e['x'] + 60, e['y'] + 20); souris('glisser', e['x'] + 90, e['y'] + 40); souris('glisser', x + 60, y + 20)
+        e = etat(); L, H2 = e['L'], e['H']
+        ok('languette en haut au milieu', e['forme'] == 'languette' and proche(e['x'], (L - 92) / 2) and e['y'] == 0 and e['h'] == 7, e)
+        glisser(200, 300); e = etat()
+        ok('la pastille suit la souris dans les deux sens', e['forme'] == 'pastille' and proche(e['x'], 200) and proche(e['y'], 300), e); photo('pastille')
+        souris('relacher', 260, 320); e = etat(); ok("glisser n'ouvre pas le panneau", e['forme'] == 'pastille', e)
+        souris('bouger', L - 5, H2 - 5); b = etat()
+        ok('la languette reste sous la pastille', b['forme'] == 'languette' and e['x'] <= b['x'] and b['x'] + 92 <= e['x'] + e['l'] and e['y'] <= b['y'] and b['y'] + 7 <= e['y'] + e['h'], (e, b))
+        cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); e = etat()
+        ok('place conservée après redémarrage', proche(e['x'], b['x']) and proche(e['y'], b['y']), (b, e))
+        souris('bouger', e['x'] + 40, e['y'] + 3); e = etat(); souris('appuyer', e['x'] + 60, e['y'] + 20); souris('relacher', e['x'] + 60, e['y'] + 20); e = etat()
+        ok("un simple clic ouvre toujours l'île, dans l'écran", e['forme'] == 'panneau' and dedans(e), e)
+        cmd('fermer'); souris('bouger', L - 5, 5); glisser(L + 500, H2 - 60); souris('relacher', L - 20, H2 - 30); souris('bouger', 5, 5); e = etat()
+        ok("elle s'arrête au bord et s'y colle", e['forme'] == 'languette' and proche(e['x'] + 92, L) and proche(e['y'] + 7, H2), e)
+        cmd('ouvrir', page='reglages'); e = etat(); ok('panneau ouvert dans le coin : rien ne dépasse', e['forme'] == 'panneau' and dedans(e), e); photo('reglages')
     elif CAS == 'panne':
         cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
     elif CAS == 'site':

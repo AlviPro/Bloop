@@ -31,7 +31,8 @@ void Ile::zone(QQuickWindow *f, qreal x, qreal y, qreal l, qreal h, qreal rayon)
     if (!f || l < 1 || h < 1)
         return;
     // La zone cliquable déborde un peu pour que la languette au repos reste facile à viser.
-    f->setMask(QRect(qFloor(x) - 6, 0, qCeil(l) + 12, qCeil(y + h) + 6));
+    // Le reste de la surface, qui couvre l'écran, laisse passer les clics.
+    f->setMask(QRect(qFloor(x) - 6, qFloor(y) - 6, qCeil(l) + 12, qCeil(h) + 12));
     KWindowEffects::enableBlurBehind(f, true, arrondi(QRectF(x + 1, y + 1, l - 2, h - 2), qMax(0., rayon - 1)));
 }
 
@@ -127,6 +128,23 @@ void Ile::setDehors(const QString &site, bool oui)
     r.setValue("navigateur/" + site, oui);
     r.sync();
     emit dehorsChange();
+}
+
+QPointF Ile::place() const
+{
+    const QSettings r("ondine", "ondine");
+    bool okX = false, okY = false;
+    const double x = r.value("place/x", 0.5).toDouble(&okX), y = r.value("place/y", 0).toDouble(&okY);
+    return okX && okY && qIsFinite(x) && qIsFinite(y) ? QPointF(qBound(0., x, 1.), qBound(0., y, 1.)) : QPointF(0.5, 0);
+}
+
+void Ile::setPlace(const QPointF &p)
+{
+    QSettings r("ondine", "ondine");
+    r.setValue("place/x", p.x());
+    r.setValue("place/y", p.y());
+    r.sync();
+    emit placeChange();
 }
 
 QString Ile::pressePapiers() const { return QGuiApplication::clipboard()->text().trimmed(); }

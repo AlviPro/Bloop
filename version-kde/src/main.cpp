@@ -9,11 +9,13 @@
 #include <QLibrary>
 #include <QLocalSocket>
 #include <QMenu>
+#include <QMouseEvent>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlNetworkAccessManagerFactory>
+#include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QSystemTrayIcon>
@@ -115,7 +117,18 @@ int main(int argc, char **argv)
                 emit ile.essaiAutre(o["cle"].toString());
             else if (q == "fenetre")
                 ile.ouvrirFenetre(ile.adresseClaude());
-            else if (q == "suivi")
+            else if (q == "souris") { // geste simulé, en coordonnées de la fenêtre
+                const QPointF p(o["x"].toDouble(), o["y"].toDouble());
+                const QString g = o["geste"].toString();
+                const auto type = g == "appuyer" ? QEvent::MouseButtonPress : g == "relacher" ? QEvent::MouseButtonRelease : QEvent::MouseMove;
+                QMouseEvent e(type, p, fenetre->mapToGlobal(p), type == QEvent::MouseMove ? Qt::NoButton : Qt::LeftButton,
+                              g == "appuyer" || g == "glisser" ? Qt::LeftButton : Qt::NoButton, Qt::NoModifier);
+                QCoreApplication::sendEvent(fenetre, &e);
+            } else if (q == "etat") {
+                const auto *i = fenetre->findChild<QQuickItem *>("ile");
+                ile.ecrireEssai(o["sortie"].toString(), QJsonDocument(QJsonObject{{"x", i->x()}, {"y", i->y()}, {"l", i->width()}, {"h", i->height()},
+                    {"forme", fenetre->property("forme").toString()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
+            } else if (q == "suivi")
                 integrations.basculer(o["agent"].toString(), o["oui"].toBool());
         }
     });
