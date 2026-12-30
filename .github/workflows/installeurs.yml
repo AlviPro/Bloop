@@ -33,47 +33,35 @@ jobs:
         with:
           name: installeurs-${{ matrix.os }}
           if-no-files-found: error
-          # Dépôt privé : le stockage est limité, et ces fichiers ne servent qu'à l'étape suivante.
-          retention-days: 1
           path: |
             installeurs/*.exe
             installeurs/*.dmg
             installeurs/*.deb
             installeurs/*.AppImage
-  # Le code est privé : les installeurs sortent dans un dépôt public à part.
-  # Il faut le secret JETON_TELECHARGEMENT, un jeton limité à ce dépôt public (Contents : lecture et écriture).
   publier:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: fabriquer
     runs-on: ubuntu-latest
-    permissions: {}
+    permissions:
+      contents: write
     env:
-      GH_TOKEN: ${{ secrets.JETON_TELECHARGEMENT }}
-      DEPOT_PUBLIC: AlviPro/Ondine-Telechargement
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: Vérifier le jeton
-        run: |
-          if [ -z "$GH_TOKEN" ]; then
-            echo "::error::Le secret JETON_TELECHARGEMENT manque. Ajoute-le, puis relance seulement ce travail."
-            exit 1
-          fi
       - uses: actions/download-artifact@v4
         with: { path: installeurs, merge-multiple: true }
       - name: Publier les installeurs
         run: |
           version="${GITHUB_REF_NAME#v}"
           (cd installeurs && sha256sum Ondine-* > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" installeurs/* --latest --title "Ondine $version" --notes '`SHA256SUMS.txt` permet de vérifier un téléchargement.' --repo "$DEPOT_PUBLIC"
-      - name: Mettre à jour les liens de la page publique
+          gh release create "$GITHUB_REF_NAME" installeurs/* --latest --title "Ondine $version" --notes '`SHA256SUMS.txt` permet de vérifier un téléchargement.' --repo "$GITHUB_REPOSITORY"
+      - name: Mettre à jour les liens du README
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh api "repos/$DEPOT_PUBLIC/contents/README.md" > page.json
+          gh api "repos/$GITHUB_REPOSITORY/contents/README.md" > page.json
           jq -r .content page.json | base64 -d > avant.md
           sed -E "s#(releases/download/v|Ondine-|Version )[0-9]+\.[0-9]+\.[0-9]+#\1$version#g" avant.md > apres.md
           if cmp -s avant.md apres.md; then exit 0; fi
-          gh api -X PUT "repos/$DEPOT_PUBLIC/contents/README.md" --silent \
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/README.md" --silent \
             -f message="Liens vers Ondine $version" \
             -f content="$(base64 -w0 apres.md)" \
-            -f sha="$(jq -r .sha page.json)" \
-            -f 'committer[name]=AlviPro' \
-            -f 'committer[email]=121151506+AlviPro@users.noreply.github.com'
+            -f sha="$(jq -r .sha page.json)"
