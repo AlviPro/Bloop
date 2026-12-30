@@ -27,6 +27,7 @@ Les avertissements de Windows et de macOS viennent de l'absence de certificat pa
 
 - **Ouvrir** : passe la souris sur la languette en haut de l'écran, puis clique. L'icône de la barre système fonctionne aussi.
 - **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Ondine retient sa place ; ⚙ › *Remettre en haut* la ramène.
+  Contre le bord gauche ou droit de l'écran, la barre et la pastille passent toutes seules à la verticale.
 - **Fermer** : Échap, ou un clic ailleurs.
 - **Ajouter une IA** : onglet *Autres IA*, touche une goutte, puis *Valider*. Un nouvel onglet apparaît, à sa couleur.
 - **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet.

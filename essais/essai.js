@@ -175,7 +175,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     }
     const lacher = async () => { souris('mouseUp', 60, 28); await pause(300) }
     const dedans = c => c.x >= e.x && c.y >= e.y && c.x + c.width <= e.x + e.width && c.y + c.height <= e.y + e.height
-    const barreVisible = () => { const c = cadre(); return o.etat.forme === 'languette' ? { x: c.x + (c.width - 92) / 2, y: c.y, width: 92, height: 7 } : c } // sous Windows, sa fenêtre invisible dépasse
+    const barreVisible = () => { const c = cadre(); const v = o.reglages().place.x; if (o.etat.forme === 'languette' && (v === 0 || v === 1)) return { x: v ? c.x + c.width - 7 : c.x, y: c.y + (c.height - 92) / 2, width: 7, height: 92 }; return o.etat.forme === 'languette' ? { x: c.x + (c.width - 92) / 2, y: c.y, width: 92, height: 7 } : c } // sous Windows, sa fenêtre invisible dépasse
     const enregistree = () => JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).place
 
     await glisser(e.x + 200, e.y + 300)
@@ -195,6 +195,29 @@ serveur.listen(0, '127.0.0.1', async () => {
     await glisser(e.x + e.width + 500, e.y + e.height - 60); await lacher()
     ok("elle s'arrête au bord et s'y colle", enregistree().x === 1 && enregistree().y === 1 && dedans(barreVisible()), { p: enregistree(), c: cadre() })
     o.actions.ouvrir(); await pause(300); ok('panneau ouvert dans le coin : rien ne dépasse', dedans(cadre()), cadre())
+    // Contre un côté de l'écran : tout passe à la verticale
+    const dessin = () => ui("(() => { const r = document.getElementById('ile').getBoundingClientRect(); return { x: r.x, y: r.y, l: r.width, h: r.height, f: innerWidth } })()")
+    const versBord = async (x, y) => { // tire la pastille, quel que soit son sens, jusqu'au pointeur x, y
+      const c0 = cadre(); pointer(c0.x + 28, c0.y + 28); o.actions.survol(true); await pause(200)
+      souris('mouseDown', 28, 28); pointer(x, y); souris('mouseMove', 40, 45); await pause(250)
+    }
+    o.actions.fermer(); await pause(200)
+    for (const [nom, px, x] of [['gauche', e.x + 10, 0], ['droite', e.x + e.width - 10, 1]]) {
+      await versBord(e.x + 600, e.y + 300)
+      ok(`${nom} : loin du bord, la pastille est horizontale`, cadre().width === 300 && cadre().height === 56 && !(await ui("document.body.className")).match(/gauche|droite/), cadre())
+      pointer(px, e.y + 400); souris('mouseMove', 50, 50); await pause(250)
+      ok(`${nom} : elle devient verticale pendant le geste, collée au bord`, cadre().width === 56 && cadre().height === 300 && cadre().x === (x ? e.x + e.width - 56 : e.x) && Math.abs(cadre().y - (e.y + 372)) <= 1, cadre())
+      souris('mouseUp', 28, 28); await pause(300); await photo('15-pastille-' + nom)
+      const tenue = cadre(), i = await dessin()
+      ok(`${nom} : son contenu tient dedans`, i.l < 50 && i.h > 280 && await ui("(() => { const i = document.getElementById('ile').getBoundingClientRect(), t = document.querySelector('#pastille span').getBoundingClientRect(); return t.height > t.width && t.left >= i.left && t.right <= i.right && t.bottom <= i.bottom })()"), i)
+      pointer(e.x + 700, e.y + 20); o.actions.survol(false); await pause(250); await photo('15-barre-' + nom)
+      const d = await dessin(), v = barreVisible()
+      ok(`${nom} : la barre est verticale, contre le bord, sous la pastille`, d.l === 7 && d.h === 92 && (x ? d.x + 7 === d.f : d.x === 0) && dedans(v) && (x ? v.x + 7 === e.x + e.width : v.x === e.x) && v.y >= tenue.y && v.y + 92 <= tenue.y + 300, { d, v })
+      o.actions.ouvrir(); await pause(300); ok(`${nom} : le panneau s'ouvre contre ce bord`, dedans(cadre()) && cadre().width === 640, cadre()); o.actions.fermer(); await pause(200)
+    }
+    await versBord(e.x + 600, e.y + 300); souris('mouseUp', 28, 28); await pause(300)
+    ok('éloignée du bord, elle redevient horizontale', cadre().height === 56 || barreVisible().width === 92, cadre())
+    o.actions.ouvrir(); await pause(300)
     await clic('[title=Réglages]'); await photo('12-reglages-place'); await bouton('Remettre en haut')
     ok('« Remettre en haut » la ramène', enregistree().x === 0.5 && enregistree().y === 0 && !(await texte()).includes('Remettre en haut'), enregistree())
     ok("aucune erreur dans l'interface", !erreurs.length, erreurs)

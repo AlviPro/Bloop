@@ -118,7 +118,7 @@ function pageReglages () {
   const nav = (nom, titre, detail) => reglage(titre, detail, e.dehors[nom], () => agir('dehors', { nom, oui: !e.dehors[nom] }))
   return [h('div', { classe: 'reglages' },
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Mes IA'), h('small', {}, e.ias.map(c => ia(c).nom).join(', '))), bouton('Modifier', () => agir('onglet', 'choix'), 'accent')),
-    h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
+    h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux. Contre le bord gauche ou droit, elle passe à la verticale.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
     reglage('Lancer Ondine au démarrage', '', e.auto, () => agir('auto', !e.auto)),
     ...e.ias.map(c => nav(c, `Ouvrir ${ia(c).nom} dans le navigateur`, NAVIGATEUR[c] ?? "Avec ta connexion habituelle, au lieu de l'île.")))]
 }
@@ -193,7 +193,7 @@ function recevoir (n) {
   const cle = JSON.stringify(n)
   if (cle === dessine) return
   dessine = cle
-  document.body.className = n.forme
+  document.body.className = n.forme + ' ' + n.cote
   if (n.onglet !== 'choix') prises = null
   if (n.onglet !== 'autres') visee = null
   if (n.forme !== 'panneau') { menuDe = null; confirme = classement = false }

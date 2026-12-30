@@ -26,6 +26,9 @@ Window {
     property bool ouvert: false
     property point place: Ile.place
     property bool glisse: false // l'île est en train d'être déplacée
+    // Contre le bord gauche ou droit, la languette et la pastille sont verticales.
+    readonly property bool vertical: place.x === 0 || place.x === 1
+    readonly property int presDuBord: 48 // le pointeur à cette distance d'un côté de l'écran, elle tourne
     readonly property real hautPanneau: Math.min(800, height - 40)
     readonly property bool dialogue: site?.dialogue ?? false
     // Les IA qui ont un onglet, dans l'ordre.
@@ -128,7 +131,14 @@ Window {
     function lacher() {
         if (!glisse) return
         const coller = (n, libre, reperes) => reperes.find(r => Math.abs(n - r) * libre < 16) ?? n
-        Ile.place = Qt.point(coller(place.x, width - ile.width, [0, 0.5, 1]), coller(place.y, height - ile.height, [0, 1]))
+        const x = vertical ? place.x : coller(place.x, width - 300, [0, 0.5, 1])
+        let y = place.y, libre = height - 12 - (vertical ? 300 : 46)
+        if (!vertical && (x === 0 || x === 1)) { // elle tourne en se collant : son milieu reste à la même hauteur
+            const milieu = y * libre + 23
+            libre = height - 12 - 300
+            y = Math.max(0, Math.min(1, (milieu - 150) / Math.max(1, libre)))
+        }
+        Ile.place = Qt.point(x, coller(y, libre, [0, 1]))
         glisse = false
     }
     Connections { target: Ile; function onPlaceChange() { f.place = Ile.place } }
@@ -179,8 +189,8 @@ Window {
         property real marge: f.forme === "languette" ? 0 : 6
         x: marge + Math.max(0, f.width - 2 * marge - width) * f.place.x
         y: marge + Math.max(0, f.height - 2 * marge - height) * f.place.y
-        width: ({ languette: 92, pastille: 300, carte: 460, panneau: 620 })[f.forme]
-        height: f.forme === "languette" ? 7 : f.forme === "pastille" ? 46
+        width: ({ languette: f.vertical ? 7 : 92, pastille: f.vertical ? 46 : 300, carte: 460, panneau: 620 })[f.forme]
+        height: f.forme === "languette" ? (f.vertical ? 92 : 7) : f.forme === "pastille" ? (f.vertical ? 300 : 46)
               : f.forme === "carte" ? carte.implicitHeight + 36 : f.hautPanneau
         radius: f.forme === "languette" ? 3.5 : f.forme === "pastille" ? 23 : 26
         // Assez opaque pour rester lisible sur une fenêtre de teinte opposée ; KWin floute ce qui passe derrière.
@@ -238,14 +248,19 @@ Window {
             property point prise
             property point depart
             property bool bouge: false
-            onPressed: m => { bouge = false; prise = Qt.point(m.x, m.y); depart = mapToItem(f.contentItem, m.x, m.y) }
+            property bool sens: false // la pastille était verticale quand on l'a prise
+            onPressed: m => { bouge = false; sens = f.vertical; prise = Qt.point(m.x, m.y); depart = mapToItem(f.contentItem, m.x, m.y) }
             onPositionChanged: m => {
                 if (!pressed) return
                 const p = mapToItem(f.contentItem, m.x, m.y)
                 if (!bouge && Math.hypot(p.x - depart.x, p.y - depart.y) <= 5) return
                 bouge = f.glisse = true
-                const part = (n, libre) => Math.max(0, Math.min(1, (n - ile.marge) / Math.max(1, libre - 2 * ile.marge)))
-                f.place = Qt.point(part(p.x - prise.x, f.width - ile.width), part(p.y - prise.y, f.height - ile.height))
+                const part = (n, libre) => Math.max(0, Math.min(1, (n - 6) / Math.max(1, libre - 12)))
+                const bord = p.x < f.presDuBord ? 0 : p.x >= f.width - f.presDuBord ? 1 : -1, debout = bord >= 0
+                const q = debout === sens ? prise : Qt.point(prise.y, prise.x) // prise mesurée dans l'autre sens
+                // 0 et 1 veulent dire « verticale » : à l'horizontale, on s'arrête juste avant.
+                f.place = Qt.point(debout ? bord : Math.max(0.0001, Math.min(0.9999, part(p.x - q.x, f.width - 300))),
+                                   part(p.y - q.y, f.height - (debout ? 300 : 46)))
             }
             onReleased: f.lacher()
             onCanceled: f.lacher()
@@ -253,20 +268,27 @@ Window {
             Accessible.role: Accessible.Button
             Accessible.name: "Ouvrir Ondine"
         }
-        RowLayout {
-            anchors { fill: parent; leftMargin: 10; rightMargin: 18 }
+        GridLayout {
+            anchors { fill: parent; leftMargin: f.vertical ? 0 : 10; rightMargin: f.vertical ? 0 : 18; topMargin: f.vertical ? 10 : 0; bottomMargin: f.vertical ? 18 : 0 }
+            columns: f.vertical ? 1 : 2
             visible: opacity > 0
             opacity: f.forme === "pastille" ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 140 } }
-            spacing: 10
-            Goutte { id: goutte; Layout.preferredWidth: 32; Layout.preferredHeight: 32; humeur: f.humeur; couleur: f.couleur }
+            rowSpacing: 10; columnSpacing: 10
+            Goutte { id: goutte; Layout.alignment: Qt.AlignCenter; Layout.preferredWidth: 32; Layout.preferredHeight: 32; humeur: f.humeur; couleur: f.couleur }
+            Item {
+                id: cadreTexte
+                Layout.fillWidth: true; Layout.fillHeight: true
             Text {
-                Layout.fillWidth: true
+                anchors.centerIn: parent
+                width: f.vertical ? cadreTexte.height : cadreTexte.width
+                rotation: f.vertical ? 90 : 0
                 textFormat: Text.PlainText; elide: Text.ElideRight
                 color: Theme.texte; font.weight: Font.Medium
                 text: depot.containsDrag ? "Ouverture…"
                     : f.annonce ? f.annonce
                     : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Ondine"
+            }
             }
         }
 

@@ -11,7 +11,7 @@ const adresse = cle => ESSAI || IA[cle].url
 const SITES_MAX = 4 // sites gardés ouverts en même temps, pour ménager la mémoire
 const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
-let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false
+let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false, priseCote = ''
 const vues = new Map()       // cle -> { vue, pret, panne }
 const nettoyages = new Set() // IA dont la session est en train d'être effacée
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
@@ -58,22 +58,35 @@ function mettreAuto (oui) {
 const BARRE = [92, 7]
 const PASTILLE = [300, 56]
 const FENETRE_BARRE = WINDOWS ? [200, 48] : [92, 8]
+const PRES_DU_BORD = 48 // le pointeur à cette distance d'un côté de l'écran, la pastille passe à la verticale
+// Contre le bord gauche ou droit, la barre et la pastille sont verticales : mêmes tailles, côtés échangés.
+const cote = () => ({ 0: 'gauche', 1: 'droite' })[reglages.place.x] ?? ''
+const tourner = t => cote() ? [t[1], t[0]] : t
 function place (forme) {
   const p = reglages.place
   const e = (screen.getAllDisplays().find(d => d.id === p.ecran) || screen.getPrimaryDisplay()).workArea // écran débranché : le principal
-  const [l, h] = { languette: [BARRE[0], 8], pastille: PASTILLE, panneau: [640, Math.min(824, e.height - 8)] }[forme]
+  const [l, h] = { languette: tourner([BARRE[0], 8]), pastille: tourner(PASTILLE), panneau: [640, Math.min(824, e.height - 8)] }[forme]
   const largeur = Math.min(l, e.width)
   // Les mêmes proportions pour les trois formes : aucune ne sort de l'écran, et la pastille recouvre toujours la barre.
   const r = { x: Math.round(e.x + (e.width - largeur) * p.x), y: Math.round(e.y + (e.height - h) * p.y), width: largeur, height: h }
   if (forme !== 'languette') return r
-  return { x: r.x - (FENETRE_BARRE[0] - BARRE[0]) / 2, y: r.y, width: FENETRE_BARRE[0], height: FENETRE_BARRE[1] }
+  const [fl, fh] = tourner(FENETRE_BARRE), c = cote()
+  if (c) return { x: c === 'droite' ? r.x + r.width - fl : r.x, y: r.y - (fh - r.height) / 2, width: fl, height: fh }
+  return { x: r.x - (fl - r.width) / 2, y: r.y, width: fl, height: fh }
+}
+function cadreBarre (b) { // la barre dessinée dans la fenêtre b
+  const [l, h] = tourner(BARRE), c = cote()
+  return c ? [c === 'droite' ? b.x + b.width - l : b.x, b.y + (b.height - h) / 2, l, h] : [b.x + (b.width - l) / 2, b.y, l, h]
 }
 function former (forme) {
   etat.forme = forme
   const p = place(forme)
   fen.setBounds(p)
   const b = fen.getBounds()
-  if (b.width !== p.width) fen.setPosition(Math.round(p.x + (p.width - b.width) / 2), p.y) // agrandie par le système : on recentre
+  if (b.width !== p.width || (cote() && b.height !== p.height)) { // agrandie par le système : on la recale
+    const part = { gauche: 0, droite: 1 }[cote()] ?? 0.5
+    fen.setPosition(Math.round(p.x + (p.width - b.width) * part), cote() ? Math.round(p.y + (p.height - b.height) / 2) : p.y)
+  }
   if (WINDOWS) guetter()
   disposer(); diffuser()
 }
@@ -91,7 +104,7 @@ function guetter () {
 function suivre (pointeur) {
   if (glisse) return
   const b = fen.getBounds()
-  if (etat.forme === 'languette' && dansCadre(pointeur, b.x + (b.width - BARRE[0]) / 2, b.y, ...BARRE)) actions.survol(true)
+  if (etat.forme === 'languette' && dansCadre(pointeur, ...cadreBarre(b))) actions.survol(true)
   else if (etat.forme === 'pastille' && !etat.annonce && !dansCadre(pointeur, b.x, b.y, b.width, b.height)) actions.survol(false)
 }
 const repos = () => etat.annonce ? 'pastille' : 'languette'
@@ -248,10 +261,17 @@ const actions = {
   survol (oui) { if (etat.forme !== 'panneau' && !glisse) former(oui || etat.annonce ? 'pastille' : 'languette') },
   glisser (prise) { // prise : point de la pastille tenu par la souris
     if (etat.forme !== 'pastille' || !Number.isFinite(prise?.x) || !Number.isFinite(prise?.y)) return
-    glisse = true
+    const avant = cote()
+    if (!glisse) { glisse = true; priseCote = avant }
     const s = screen.getCursorScreenPoint(), d = screen.getDisplayNearestPoint(s), e = d.workArea
-    reglages.place = { ecran: d.id, x: borner((s.x - prise.x - e.x) / Math.max(1, e.width - PASTILLE[0])), y: borner((s.y - prise.y - e.y) / Math.max(1, e.height - PASTILLE[1])) }
+    const bord = s.x - e.x < PRES_DU_BORD ? 0 : e.x + e.width - s.x <= PRES_DU_BORD ? 1 : null
+    // La prise a été mesurée dans l'autre sens si la pastille a tourné depuis.
+    const [px, py] = (bord === null) === !priseCote ? [prise.x, prise.y] : [prise.y, prise.x]
+    const [l, h] = bord === null ? PASTILLE : [PASTILLE[1], PASTILLE[0]]
+    const x = bord ?? Math.min(0.9999, Math.max(0.0001, (s.x - px - e.x) / Math.max(1, e.width - l))) // 0 et 1 veulent dire « verticale »
+    reglages.place = { ecran: d.id, x, y: borner((s.y - py - e.y) / Math.max(1, e.height - h)) }
     fen.setBounds(place('pastille'))
+    if (cote() !== avant) diffuser()
   },
   lacher () {
     if (!glisse) return
@@ -259,9 +279,17 @@ const actions = {
     // Tout près d'un bord ou du milieu, la barre s'y colle.
     const e = screen.getDisplayMatching(fen.getBounds()).workArea, p = reglages.place
     const coller = (n, libre, reperes) => reperes.find(r => Math.abs(n - r) * libre < 16) ?? n
-    reglages.place = { ...p, x: coller(p.x, e.width - PASTILLE[0], [0, 0.5, 1]), y: coller(p.y, e.height - PASTILLE[1], [0, 1]) }
+    const x = cote() ? p.x : coller(p.x, e.width - PASTILLE[0], [0, 0.5, 1])
+    let y = p.y, libre = e.height - (cote() ? PASTILLE[0] : PASTILLE[1])
+    if (!cote() && (x === 0 || x === 1)) { // elle tourne en se collant : son milieu reste à la même hauteur
+      const milieu = y * libre + PASTILLE[1] / 2
+      libre = e.height - PASTILLE[0]
+      y = borner((milieu - PASTILLE[0] / 2) / Math.max(1, libre))
+    }
+    reglages.place = { ...p, x, y: coller(y, libre, [0, 1]) }
     ecrire()
     if (etat.forme !== 'pastille') return
+    diffuser()
     const b = place('pastille')
     former(dansCadre(screen.getCursorScreenPoint(), b.x, b.y, b.width, b.height) ? 'pastille' : repos())
   },
@@ -330,7 +358,7 @@ function diffuser () {
   if (!fen || fen.isDestroyed()) return
   const cle = courante(), v = vues.get(cle)
   fen.webContents.send('etat', {
-    ...etat, premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
+    ...etat, cote: cote(), premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
     vue: v ? { cle, pret: v.pret, panne: v.panne, connexion: connexion(v.vue.webContents.getURL()) } : null,
     permission: permission && permission.cle === cle ? permission.texte : ''
   })

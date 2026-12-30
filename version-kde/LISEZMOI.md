@@ -10,7 +10,7 @@ Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un ongle
 ## Utiliser
 
 - **Languette** sous la barre du haut : survole-la, puis clique pour ouvrir.
-- **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Ondine retient sa place ; un réglage (⚙) la ramène en haut.
+- **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Ondine retient sa place ; un réglage (⚙) la ramène en haut. Contre le bord gauche ou droit, elle passe toute seule à la verticale.
 - **Muse** et **Claude** : les sites muse.ai et claude.ai dans l'île. Connecte-toi une fois à chacun, la session est conservée. ⟳ recharge, ↗ ouvre ton navigateur, Échap ferme.
 - **Autres IA** : touche une goutte, puis *Valider* ; l'IA reçoit son propre onglet et garde sa connexion. La liste et les couleurs sont dans `qml/Ias.js`.
 - **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet. Supprimer garde la connexion ; se déconnecter l'efface de cet ordinateur, pour cette IA seulement.

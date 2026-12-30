@@ -40,7 +40,7 @@ ScrollView {
         Interrupteur {
             Layout.fillWidth: true
             titre: "Barre en haut, au milieu"
-            detail: actif ? "Pour la déplacer : survole-la, puis fais glisser la pastille." : "Tu l'as déplacée. Un clic la ramène en haut."
+            detail: actif ? "Pour la déplacer : survole-la, puis fais glisser la pastille. Contre un côté de l'écran, elle passe à la verticale." : "Tu l'as déplacée. Un clic la ramène en haut."
             actif: Ile.place.x === 0.5 && Ile.place.y === 0
             onClicked: if (!actif) Ile.place = Qt.point(0.5, 0)
         }

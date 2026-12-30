@@ -23,6 +23,9 @@ button:disabled { opacity: .45; cursor: default; }
 #ile { position: absolute; inset: 0; overflow: hidden; background: var(--fond); border: 1px solid var(--bord); }
 /* La barre : toujours 92×7, quelle que soit la taille de la fenêtre. */
 .languette #ile { inset: 0 auto auto calc(50% - 46px); width: 92px; height: 7px; border-radius: 3.5px; background: color-mix(in srgb, var(--fond) 85%, transparent); background-clip: padding-box; }
+/* Contre un côté de l'écran, elle est verticale. */
+.languette.gauche #ile { inset: calc(50% - 46px) auto auto 0; width: 7px; height: 92px; }
+.languette.droite #ile { inset: calc(50% - 46px) 0 auto auto; width: 7px; height: 92px; }
 .languette #vagues { display: none; }
 .pastille #ile { inset: 6px 3px 4px; border-radius: 23px; }
 .panneau #ile { inset: 6px 10px 14px; border-radius: 26px; box-shadow: 0 4px 10px rgb(20 30 64 / .3); animation: ouverture .22s ease-out; }
@@ -36,6 +39,9 @@ button:disabled { opacity: .45; cursor: default; }
 
 #pastille, #panneau { display: none; }
 .pastille #pastille { position: absolute; inset: 0; width: 100%; display: flex; align-items: center; gap: 10px; padding: 0 18px 0 10px; font-weight: 500; }
+.pastille.gauche #ile { inset: 3px 4px 3px 6px; } .pastille.droite #ile { inset: 3px 6px 3px 4px; }
+.pastille.gauche #pastille, .pastille.droite #pastille { flex-direction: column; height: 100%; padding: 10px 0 18px; }
+.gauche #pastille span, .droite #pastille span { writing-mode: vertical-rl; min-height: 0; }
 #pastille span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panneau #panneau { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 15px 15px; }
 #barre { display: flex; align-items: center; gap: 4px; min-height: 42px; }
