@@ -1,7 +1,7 @@
 {
   "name": "ondine-bureau",
   "productName": "Ondine",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Tes IA dans une petite île en haut de l'écran",
   "license": "MIT",
   "author": "Les auteurs d'Ondine",
@@ -19,19 +19,53 @@
   },
   "build": {
     "appId": "app.ondine.bureau",
-    "directories": { "output": "installeurs", "buildResources": "ressources" },
-    "files": ["src/**/*", "ressources/icone.png", "ressources/plateau.png", "ressources/plateau@2x.png", "LICENSE"],
-    "electronLanguages": ["fr", "en-US", "en"],
-    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "ressources/icone.png" },
+    "directories": {
+      "output": "installeurs",
+      "buildResources": "ressources"
+    },
+    "files": [
+      "src/**/*",
+      "ressources/icone.png",
+      "ressources/plateau.png",
+      "ressources/plateau@2x.png",
+      "LICENSE"
+    ],
+    "electronLanguages": [
+      "fr",
+      "en-US",
+      "en"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "ressources/icone.png"
+    },
     "nsis": {
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
-      "installerLanguages": ["fr_FR", "en_US"],
+      "installerLanguages": [
+        "fr_FR",
+        "en_US"
+      ],
       "artifactName": "Ondine-${version}-Windows-Installeur.${ext}"
     },
     "mac": {
-      "target": [{ "target": "dmg", "arch": ["arm64", "x64"] }],
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
       "icon": "ressources/icone.png",
       "category": "public.app-category.productivity",
       "identity": "-",
@@ -44,12 +78,27 @@
       }
     },
     "linux": {
-      "target": [{ "target": "deb", "arch": ["x64"] }, { "target": "AppImage", "arch": ["x64"] }],
+      "target": [
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
       "icon": "ressources/icone.png",
       "category": "Utility",
       "maintainer": "Les auteurs d'Ondine <noreply@example.invalid>",
       "artifactName": "Ondine-${version}-Linux-${arch}.${ext}",
-      "executableArgs": ["--ozone-platform=x11"]
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ]
     }
   }
 }
