@@ -12,16 +12,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-latest, essai: "--no-sandbox --ozone-platform=headless --screen-info={1920x1080}" }
+          # Sans écran, l'icône de la barre système fait planter GTK : on en simule un.
+          - { os: ubuntu-latest, ecran: 'xvfb-run -a -s "-screen 0 1920x1080x24"', essai: "--no-sandbox --ozone-platform=x11" }
           - { os: windows-latest, essai: "" }
           - { os: macos-latest, essai: "" }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm }
       - run: npm ci
-      - run: npm test -- ${{ matrix.essai }}
+      - run: ${{ matrix.ecran }} npm test -- ${{ matrix.essai }}
         shell: bash
       # Retire les pointeurs Git LFS, pour ne garder que ce qui est fabriqué ici.
       - run: rm -f installeurs/Ondine-* installeurs/SHA256SUMS.txt

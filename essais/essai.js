@@ -144,4 +144,5 @@ async function attendre (f, ms = 10000) {
   for (const t = Date.now(); Date.now() - t < ms; await pause(50)) if (f()) return true
   throw new Error('attente dépassée : ' + f)
 }
-app.on('quit', () => fs.rmSync(T, { recursive: true, force: true }))
+// Windows verrouille parfois encore le profil ici ; une erreur ouvrirait une boîte de dialogue qui bloque tout.
+app.on('quit', () => { try { fs.rmSync(T, { recursive: true, force: true }) } catch (e) { console.warn('Profil jetable non effacé :', e.code) } })
