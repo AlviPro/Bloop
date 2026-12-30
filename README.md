@@ -11,7 +11,7 @@ ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta A
 
 ## Installer
 
-Télécharge le fichier de ton système dans les *Releases* du dépôt.
+Télécharge le fichier de ton système dans le dossier [`installeurs/`](installeurs) ou dans les *Releases* du dépôt.
 
 | Système | Fichier | Ensuite |
 |---|---|---|

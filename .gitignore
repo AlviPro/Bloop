@@ -1,5 +1,10 @@
 node_modules/
-# Trop lourds pour un dépôt : à joindre à une « Release » GitHub.
+# Seuls les installeurs finis sont suivis, avec Git LFS (voir .gitattributes).
 installeurs/*
 !installeurs/LISEZMOI.md
+!installeurs/SHA256SUMS.txt
+!installeurs/Ondine-*.exe
+!installeurs/Ondine-*.dmg
+!installeurs/Ondine-*.deb
+!installeurs/Ondine-*.AppImage
 version-kde/build/

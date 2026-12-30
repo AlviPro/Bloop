@@ -8,5 +8,7 @@
 | Ubuntu, Debian, KDE neon, Mint | `Ondine-2.0.0-Linux-amd64.deb` |
 | Autre Linux | `Ondine-2.0.0-Linux-x86_64.AppImage` |
 
-Ces fichiers dépassent presque tous 100 Mo, la limite de GitHub pour un dépôt : `.gitignore` les laisse de côté.
-Joins-les à une *Release* (jusqu'à 2 Go par fichier). `SHA256SUMS.txt` permet de vérifier un téléchargement.
+Pour en télécharger un : clique sur le fichier, puis sur le bouton de téléchargement. Ils sont aussi dans les *Releases*.
+
+Ces fichiers sont suivis avec [Git LFS](https://git-lfs.com) : installe-le avant de cloner le dépôt, sinon tu n'auras que de
+petits fichiers-pointeurs à leur place. `SHA256SUMS.txt` permet de vérifier un téléchargement.
