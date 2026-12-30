@@ -115,6 +115,10 @@ int main(int argc, char **argv)
                 ile.setDehors(o["site"].toString(), o["oui"].toBool());
             else if (q == "autre")
                 emit ile.essaiAutre(o["cle"].toString());
+            else if (q == "valider")
+                emit ile.essaiValider();
+            else if (q == "retirer")
+                emit ile.essaiRetirer(o["cle"].toString());
             else if (q == "fenetre")
                 ile.ouvrirFenetre(ile.adresseClaude());
             else if (q == "souris") { // geste simulé, en coordonnées de la fenêtre
@@ -127,7 +131,8 @@ int main(int argc, char **argv)
             } else if (q == "etat") {
                 const auto *i = fenetre->findChild<QQuickItem *>("ile");
                 ile.ecrireEssai(o["sortie"].toString(), QJsonDocument(QJsonObject{{"x", i->x()}, {"y", i->y()}, {"l", i->width()}, {"h", i->height()},
-                    {"forme", fenetre->property("forme").toString()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
+                    {"forme", fenetre->property("forme").toString()}, {"onglet", fenetre->property("onglet").toString()}, {"ias", ile.ias().join(',')},
+                    {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
             } else if (q == "suivi")
                 integrations.basculer(o["agent"].toString(), o["oui"].toBool());
         }

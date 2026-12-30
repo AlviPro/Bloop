@@ -1,9 +1,12 @@
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
+import "Ias.js" as Ias
 
 ScrollView {
     id: r
+    property var mesIas: []
+    signal retirer(string cle)
     contentWidth: availableWidth
     clip: true
     ColumnLayout {
@@ -13,22 +16,33 @@ ScrollView {
             Layout.fillWidth: true
             titre: "Ouvrir Muse dans le navigateur"
             detail: "Une fenêtre du navigateur, avec ta connexion habituelle, au lieu de l'île."
-            actif: Ile.museDehors
+            actif: Ias.dehors(Ile.navigateur, "muse")
             onClicked: Ile.setDehors("muse", !actif)
         }
         Interrupteur {
             Layout.fillWidth: true
             titre: "Ouvrir Claude dans le navigateur"
             detail: "Utile si tu te connectes avec Google ou Apple."
-            actif: Ile.claudeDehors
+            actif: Ias.dehors(Ile.navigateur, "claude")
             onClicked: Ile.setDehors("claude", !actif)
         }
-        Interrupteur {
-            Layout.fillWidth: true
-            titre: "Ouvrir les autres IA dans le navigateur"
-            detail: "Conseillé pour Gemini, qui demande un compte Google."
-            actif: Ile.autresDehors
-            onClicked: Ile.setDehors("autres", !actif)
+        Repeater {
+            model: r.mesIas
+            RowLayout {
+                id: ligne
+                required property string modelData
+                readonly property string nom: Ias.trouver(modelData).nom
+                Layout.fillWidth: true
+                spacing: 6
+                Interrupteur {
+                    Layout.fillWidth: true
+                    titre: "Ouvrir " + ligne.nom + " dans le navigateur"
+                    detail: ligne.modelData === "gemini" ? "Conseillé : Gemini demande un compte Google." : "Avec ta connexion habituelle, au lieu de l'île."
+                    actif: Ias.dehors(Ile.navigateur, ligne.modelData)
+                    onClicked: Ile.setDehors(ligne.modelData, !actif)
+                }
+                Bouton { text: "Retirer"; encre: Theme.negatif; aide: "Retirer l'onglet " + ligne.nom + " (sa connexion est conservée)"; onClicked: r.retirer(ligne.modelData) }
+            }
         }
         Interrupteur {
             Layout.fillWidth: true

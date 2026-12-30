@@ -59,6 +59,9 @@ def js(code, attente=10, site='muse'):
         time.sleep(.4)
         if os.path.exists(f) and (r := open(f).read()).startswith('R'): return r[1:]
     return ''
+def etat():
+    global nojs
+    nojs += 1; f = f'{T}/etat{nojs}'; time.sleep(.6); cmd('etat', sortie=f); time.sleep(.1); return json.load(open(f))
 rates = 0
 def ok(nom, cond, vu=''):
     global rates
@@ -134,25 +137,35 @@ try:
         ok('choix conservé après redémarrage', js('1', 2, 'claude') == '')
         cmd('dehors', site='claude', oui=False); cmd('ouvrir', page='claude'); ok('retour dans l\'île', js('document.title', site='claude') == 'Local')
     elif CAS == 'autres':
-        cmd('ouvrir', page='autres'); photo('grille')
+        def ajouter(cle): cmd('ouvrir', page='autres'); cmd('autre', cle=cle); cmd('valider')
+        cmd('ouvrir', page='autres'); photo('galerie')
         ok('rien de chargé avant le choix', js('1', 1.5, 'ia-chatgpt') == '')
-        cmd('autre', cle='chatgpt'); ok('ChatGPT chargé', js('document.title', site='ia-chatgpt') == 'Local')
-        js("localStorage.setItem('k','chatgpt'), 1", site='ia-chatgpt'); photo('site')
-        cmd('autre', cle='mistral'); r = js("String(localStorage.getItem('k'))", site='ia-mistral')
+        cmd('valider'); ok('rien à valider sans goutte choisie', etat()['ias'] == '')
+        # De vrais clics : la première tuile (ChatGPT), puis Valider.
+        e = etat(); cx, cy = e['x'] + 80, e['y'] + 190
+        for x, y in ((cx, cy), (e['x'] + e['l'] - 55, e['y'] + e['h'] - 35)):
+            if y != cy: photo('choix'); ok("rien n'est ajouté avant de valider", etat()['ias'] == '')
+            cmd('souris', geste='bouger', x=x, y=y); cmd('souris', geste='appuyer', x=x, y=y); cmd('souris', geste='relacher', x=x, y=y)
+        e = etat(); ok("deux clics suffisent : l'onglet ChatGPT est ajouté et ouvert", e['ias'] == 'chatgpt' and e['onglet'] == 'chatgpt', e)
+        ok('ChatGPT chargé', js('document.title', site='ia-chatgpt') == 'Local')
+        js("localStorage.setItem('k','chatgpt'), window.garde = 1, 1", site='ia-chatgpt'); photo('site')
+        ajouter('mistral'); r = js("String(localStorage.getItem('k'))", site='ia-mistral')
         ok('sessions séparées entre IA', r == 'null', r)
-        ok('une seule IA chargée', js('1', 1.5, 'ia-chatgpt') == '')
-        cmd('autre', cle='chatgpt'); r = js("String(localStorage.getItem('k'))", site='ia-chatgpt')
+        ok("l'ajout d'un onglet ne recharge pas les autres", js('String(window.garde)', site='ia-chatgpt') == '1')
+        ajouter('duck'); js('1', site='ia-duck'); ajouter('gemini'); js('1', site='ia-gemini'); photo('serres')
+        ok('trois IA ajoutées chargées au plus', js('1', 1.5, 'ia-chatgpt') == '' and js('1', site='ia-mistral') == '1')
+        cmd('ouvrir', page='chatgpt'); r = js("String(localStorage.getItem('k'))", site='ia-chatgpt')
         ok('session retrouvée au retour', r == 'chatgpt', r)
-        cmd('autre', cle='mistral'); cmd('autre', cle='duck'); r = js('document.title', site='ia-duck')
-        ok('deux choix rapprochés : seul le dernier reste', r == 'Local' and js('1', 1.5, 'ia-mistral') == '', r)
-        cmd('autre', cle='chatgpt'); js('1', site='ia-chatgpt')
-        cmd('dehors', site='autres', oui=True); time.sleep(.5); ok('vue libérée en mode navigateur', js('1', 1.5, 'ia-chatgpt') == '')
+        cmd('dehors', site='chatgpt', oui=True); time.sleep(.5); ok('vue libérée en mode navigateur', js('1', 1.5, 'ia-chatgpt') == ''); photo('dehors')
+        cmd('dehors', site='chatgpt', oui=False)
+        cmd('ouvrir', page='duck'); cmd('retirer', cle='duck'); e = etat()
+        ok('onglet retiré, retour à Muse', e['ias'] == 'chatgpt,mistral,gemini' and e['onglet'] == 'muse', e)
         cmd('ouvrir', page='reglages'); photo('reglages')
         cmd('quitter'); app.wait(8); ok('arrêt propre', app.returncode == 0, app.returncode)
+        app = lancer(); time.sleep(2); ok('onglets conservés après redémarrage', etat()['ias'] == 'chatgpt,mistral,gemini')
+        for c in ('perplexity', 'copilot', 'grok', 'lumo', 'qwen', 'kimi', 'zai', 'poe', 'huggingchat', 'metaai', 'duck'): ajouter(c)
+        cmd('ouvrir', page='poe'); photo('toutes'); ok('toutes les IA ajoutées', etat()['onglet'] == 'poe' and etat()['ias'].count(',') == 13)
     elif CAS == 'deplacer':
-        def etat():
-            global nojs
-            nojs += 1; f = f'{T}/etat{nojs}'; time.sleep(.6); cmd('etat', sortie=f); time.sleep(.1); return json.load(open(f))
         def souris(g, x, y): cmd('souris', geste=g, x=x, y=y)
         def proche(a, b): return abs(a - b) <= 1
         def dedans(e): return e['x'] >= 0 and e['y'] >= 0 and e['x'] + e['l'] <= e['L'] and e['y'] + e['h'] <= e['H']
@@ -181,7 +194,7 @@ try:
         cmd('ouvrir', page='claude'); time.sleep(9)
         r = js("location.host+location.pathname+'|'+document.querySelectorAll('input').length", site='claude'); ok('claude.ai propose sa connexion', r.startswith('claude.ai/login|') and r[-1] != '0', r)
         for c, h in (('chatgpt', 'chatgpt.com'), ('mistral', 'chat.mistral.ai'), ('duck', 'duck.ai')):
-            cmd('autre', cle=c); r = js('location.host', 12, 'ia-' + c); ok(c + ' s\'ouvre depuis la grille', r == h, r)
+            cmd('ouvrir', page='autres'); cmd('autre', cle=c); cmd('valider'); r = js('location.host', 12, 'ia-' + c); ok(c + ' s\'ouvre depuis la grille', r == h, r)
     else:
         photo('1-languette')
         hook('claude', 'UserPromptSubmit', prompt='Corrige le calcul du vent'); hook('claude', 'PreToolUse', tool_name='Edit', tool_input={'file_path': '/a/prevision.py'})
@@ -203,6 +216,6 @@ finally:
 bruit = ('Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
          # propres au mode sans écran
          'kf.windowsystem: Could not find any platform plugin', 'is not a wayland window', 'systemTrayWindowChanged', 'does not support setting window masks')
-texte = [l for l in open(f'{SORTIE}/{CAS}.log').read().splitlines() if l.strip() and not any(b in l for b in bruit)]
+texte = [l for l in open(f'{SORTIE}/{CAS}.log').read().splitlines() if l.strip() and ('Ias.js' in l or not any(b in l for b in bruit))]
 ok('aucun message d\'erreur Qt/QML', not texte, list(dict.fromkeys(texte))[:12])
 sys.exit(bool(rates))

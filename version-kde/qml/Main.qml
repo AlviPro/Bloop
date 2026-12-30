@@ -3,6 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Effects
 import QtQuick.Layouts
 import org.kde.layershell 1.0 as LayerShell
+import "Ias.js" as Ias
 
 Window {
     id: f
@@ -26,16 +27,23 @@ Window {
     property point place: Ile.place
     property bool glisse: false // l'île est en train d'être déplacée
     readonly property real hautPanneau: Math.min(800, height - 40)
-    readonly property bool dialogue: (pageMuse.item?.site?.dialogue || webClaude.item?.site?.dialogue || pageAutres.site?.dialogue) ?? false
-    readonly property bool dehors: onglet === "claude" ? Ile.claudeDehors : onglet === "muse" && Ile.museDehors
-    readonly property Loader web: onglet === "claude" ? webClaude : pageMuse
-    readonly property Item site: onglet === "autres" ? (pageAutres.surSite ? pageAutres.site : null) : dehors || onglet === "reglages" ? null : web.item?.site ?? null
-    readonly property url adresse: onglet === "claude" ? Ile.adresseClaude : onglet === "autres" ? pageAutres.ia?.url ?? "" : Ile.adresseMuse
+    readonly property bool dialogue: site?.dialogue ?? false
+    // Une IA ajoutée depuis « Autres IA » a son onglet, comme Muse et Claude.
+    readonly property var mesIas: Ile.ias.filter((c, i, l) => Ias.CATALOGUE.some(x => x.cle === c) && l.indexOf(c) === i)
+    property var ouvertes: []     // IA ajoutées dont le site est chargé, la plus récente en dernier
+    readonly property int ouvertesMax: 3 // pour ménager la mémoire
+    readonly property var ia: Ias.trouver(onglet) // null dans « Autres IA » et les réglages
+    readonly property bool dehors: !!ia && Ias.dehors(Ile.navigateur, onglet)
+    readonly property bool ajoutee: mesIas.includes(onglet)
+    readonly property Loader web: onglet === "muse" ? pageMuse : onglet === "claude" ? webClaude
+        : sites.count ? sites.itemAt(Ias.CATALOGUE.findIndex(i => i.cle === onglet)) : null
+    readonly property Item site: dehors ? null : web?.item?.site ?? null
+    function adresseDe(cle) { return cle === "muse" ? Ile.adresseMuse : cle === "claude" ? Ile.adresseClaude : Ile.adresseAutre(Ias.trouver(cle).url) }
     property string onglet: "muse"
     property string annonce: ""
     property string annonceDe: "claude"
     // Couleur de la goutte : celle de l'IA dont il est question.
-    readonly property string couleur: ({ claude: "orange", autres: "verte" })[aDemande ? "claude" : annonce ? annonceDe : occupe ? "claude" : onglet] ?? "bleue"
+    readonly property string couleur: Ias.couleur(aDemande ? "claude" : annonce ? annonceDe : occupe ? "claude" : onglet)
     readonly property var demande: Agents.demande
     readonly property bool aDemande: !!demande.id
     readonly property bool occupe: Agents.actifs > 0
@@ -46,15 +54,30 @@ Window {
 
     function ouvrir(page) {
         if (page === "agents") { onglet = "claude"; pageClaude.sessions = true }
-        else if (page) { onglet = page; if (page === "claude") pageClaude.sessions = false }
+        else if (["muse", "claude", "autres", "reglages", ...mesIas].includes(page)) { onglet = page; if (page === "claude") pageClaude.sessions = false }
         ouvert = true
         annonce = ""
-        if (onglet === "autres") pageAutres.viser()
-        else if (onglet !== "reglages" && !dehors) {
-            web.active = true // chargé à la première ouverture seulement
-            if (web.item?.site) Qt.callLater(web.item.site.viser)
+        if (ia && !dehors) {
+            if (ajoutee) lancement.restart()
+            else web.active = true // chargé à la première ouverture seulement
+            if (web?.item?.site) Qt.callLater(web.item.site.viser)
         }
         f.requestActivate()
+    }
+    // Laisse l'écran d'attente se dessiner avant de créer la vue web, qui bloque l'interface un instant.
+    Timer {
+        id: lancement
+        interval: 40
+        onTriggered: if (f.ajoutee && !f.dehors) f.ouvertes = [...f.ouvertes.filter(c => c !== f.onglet), f.onglet].slice(-f.ouvertesMax)
+    }
+    function ajouter(cle) {
+        if (!mesIas.includes(cle)) Ile.ias = [...mesIas, cle]
+        choisir(cle)
+    }
+    function retirer(cle) {
+        if (onglet === cle) onglet = "muse"
+        ouvertes = ouvertes.filter(c => c !== cle)
+        Ile.ias = mesIas.filter(c => c !== cle)
     }
     // Un onglet réglé sur le navigateur ouvre directement sa fenêtre.
     function choisir(nom) {
@@ -62,7 +85,7 @@ Window {
         if (dehors) lancer(nom)
     }
     function lancer(nom) {
-        Ile.ouvrirFenetre(nom === "claude" ? Ile.adresseClaude : Ile.adresseMuse)
+        Ile.ouvrirFenetre(adresseDe(nom))
         fermer()
     }
     function passerDehors(nom) {
@@ -86,7 +109,8 @@ Window {
     function tracer() { Ile.zone(f, ile.x, ile.y, ile.width, ile.height, ile.radius) }
     // Un clic ailleurs referme le panneau, sauf pendant le choix d'un fichier.
     onActiveChanged: if (!active && ouvert && !f.dialogue) replis.restart(); else replis.stop()
-    onOngletChanged: if (ouvert) ouvrir("")
+    onOngletChanged: Qt.callLater(suivre) // une fois à jour ce qui dépend de l'onglet
+    function suivre() { if (ouvert) ouvrir("") }
     Timer { id: replis; interval: 150; onTriggered: if (!f.active && !f.dialogue) f.fermer() }
     Timer { id: finAnnonce; interval: 6000; onTriggered: f.annonce = "" }
     Shortcut { sequence: "Escape"; onActivated: f.fermer() }
@@ -215,7 +239,7 @@ Window {
                 color: Theme.texte; font.weight: Font.Medium
                 text: depot.containsDrag ? "Ouverture…"
                     : f.annonce ? f.annonce
-                    : Agents.actifs > 0 ? Agents.resume : ({ claude: "Demander à Claude", autres: "Demander à " + (pageAutres.ia?.nom ?? "une autre IA") })[f.onglet] ?? "Demander à Muse"
+                    : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Ondine"
             }
         }
 
@@ -240,32 +264,70 @@ Window {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 4
-                Onglet {
-                    text: "Muse"; actif: f.onglet === "muse"
-                    onClicked: f.choisir("muse")
-                }
-                Onglet {
-                    text: "Claude"; couleur: "orange"; actif: f.onglet === "claude"
-                    humeur: f.aDemande ? "alerte" : f.occupe ? "pense" : "veille"
-                    onClicked: f.choisir("claude")
-                }
-                Onglet {
-                    text: "Autres IA"; couleur: "verte"; actif: f.onglet === "autres"
-                    onClicked: {
-                        if (f.onglet === "autres") pageAutres.grille = true // un second clic revient au choix
-                        f.choisir("autres")
+                Flickable {
+                    id: rangee
+                    Layout.fillWidth: true
+                    implicitHeight: 42
+                    contentWidth: onglets.width
+                    clip: true
+                    interactive: contentWidth > width
+                    boundsBehavior: Flickable.StopAtBounds
+                    // Quand la place manque : 1, « Autres IA » se réduit à un + ; 2, seul l'onglet actif garde son nom. Au-delà, la rangée défile.
+                    readonly property real pleine: {
+                        let t = -onglets.spacing
+                        for (const o of onglets.children) if (o.largeurPleine && o.visible) t += o.largeurPleine + onglets.spacing
+                        return t
+                    }
+                    readonly property int niveau: pleine <= width ? 0 : pleine - plus.largeurPleine + plus.largeurCourte <= width && !plus.actif ? 1 : 2
+                    function montrer() {
+                        const o = Array.from(onglets.children).find(x => x.actif)
+                        if (o) contentX = Math.max(0, Math.min(o.x, Math.max(contentX, o.x + o.width - width)))
+                    }
+                    onContentWidthChanged: Qt.callLater(montrer)
+                    onWidthChanged: Qt.callLater(montrer)
+                    Connections { target: f; function onOngletChanged() { Qt.callLater(rangee.montrer) } }
+                    WheelHandler {
+                        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                        onWheel: e => rangee.contentX = Math.max(0, Math.min(rangee.contentWidth - rangee.width, rangee.contentX - (e.angleDelta.y || e.angleDelta.x) / 2))
+                    }
+                    Row {
+                        id: onglets
+                        spacing: 4
+                        Onglet {
+                            text: "Muse"; actif: f.onglet === "muse"; serre: !actif && rangee.niveau > 1
+                            onClicked: f.choisir("muse")
+                        }
+                        Onglet {
+                            text: "Claude"; couleur: "orange"; actif: f.onglet === "claude"; serre: !actif && rangee.niveau > 1
+                            humeur: f.aDemande ? "alerte" : f.occupe ? "pense" : "veille"
+                            onClicked: f.choisir("claude")
+                        }
+                        Repeater {
+                            model: f.mesIas
+                            Onglet {
+                                required property string modelData
+                                text: Ias.trouver(modelData).nom; couleur: Ias.couleur(modelData)
+                                actif: f.onglet === modelData; serre: !actif && rangee.niveau > 1
+                                onClicked: f.choisir(modelData)
+                            }
+                        }
+                        Onglet {
+                            id: plus
+                            visible: pageAutres.restantes.length > 0
+                            text: "Autres IA"; court: "+"; couleur: "verte"; actif: f.onglet === "autres"; serre: !actif && rangee.niveau > 0
+                            onClicked: f.choisir("autres")
+                        }
                     }
                 }
-                Item { Layout.fillWidth: true }
                 Bouton {
                     visible: !!f.site; text: "⟳"; font.pointSize: 12; leftPadding: 10; rightPadding: 10
                     encre: Theme.texteDoux; aide: "Recharger la page"
                     onClicked: f.site?.recharger()
                 }
                 Bouton {
-                    visible: f.onglet !== "reglages" && (f.onglet !== "autres" || pageAutres.surSite); text: "↗"; font.pointSize: 12; leftPadding: 10; rightPadding: 10
+                    visible: !!f.ia; text: "↗"; font.pointSize: 12; leftPadding: 10; rightPadding: 10
                     encre: Theme.texteDoux; aide: "Ouvrir dans le navigateur"
-                    onClicked: { Ile.ouvrirLien(f.adresse.toString()); f.fermer() }
+                    onClicked: { Ile.ouvrirLien(f.adresseDe(f.onglet).toString()); f.fermer() }
                 }
                 Bouton {
                     text: "⚙"; font.pointSize: 12; leftPadding: 10; rightPadding: 10; aide: "Réglages"
@@ -317,22 +379,51 @@ Window {
                         onLoaded: item.site?.viser()
                     }
                 }
+                Repeater {
+                    id: sites
+                    model: Ias.CATALOGUE // tous, pour qu'ajouter un onglet ne recharge pas les autres sites
+                    Loader {
+                        id: l
+                        required property var modelData
+                        anchors.fill: parent
+                        active: f.ouvertes.includes(modelData.cle)
+                        visible: f.onglet === modelData.cle && !f.dehors
+                        sourceComponent: PageWeb {
+                            cle: "ia-" + l.modelData.cle; nom: l.modelData.nom; couleur: l.modelData.couleur
+                            adresse: Ile.adresseAutre(l.modelData.url)
+                            domaines: [...l.modelData.domaines, ...Ias.COMPTES]
+                        }
+                        onLoaded: if (visible) item.site?.viser()
+                        Connections {
+                            target: l.item?.site ?? null
+                            function onAnnonce(t) { f.annoncer(t, l.modelData.cle) }
+                            function onVersNavigateur() { Qt.callLater(f.passerDehors, l.modelData.cle) }
+                        }
+                    }
+                }
+                Attente {
+                    anchors.fill: parent
+                    visible: f.ajoutee && !f.dehors && !(f.site?.pret ?? false)
+                    nom: f.ia?.nom ?? ""; couleur: Ias.couleur(f.onglet)
+                    progres: f.site?.progres ?? 0
+                }
                 PageAutres {
                     id: pageAutres
                     anchors.fill: parent
                     visible: f.onglet === "autres"
-                    onVersFenetre: adresse => { Ile.ouvrirFenetre(adresse); f.fermer() }
+                    mesIas: f.mesIas
+                    onAjouter: cle => f.ajouter(cle)
                 }
                 Connections {
-                    target: pageAutres.site
-                    function onAnnonce(t) { f.annoncer(t, "autres") }
-                    function onVersNavigateur() { Ile.ouvrirFenetre(pageAutres.ia.url); f.fermer() }
+                    target: Ile
+                    function onEssaiAutre(cle) { pageAutres.visee = cle }
+                    function onEssaiValider() { pageAutres.valider() }
+                    function onEssaiRetirer(cle) { f.retirer(cle) }
                 }
-                Connections { target: Ile; function onEssaiAutre(cle) { f.ouvrir("autres"); pageAutres.choisir(cle) } }
                 PageDehors {
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; margins: 30 }
                     visible: f.dehors && !(f.onglet === "claude" && pageClaude.terminaux)
-                    nom: f.onglet === "claude" ? "Claude" : "Muse"; couleur: f.onglet === "claude" ? "orange" : "bleue"
+                    nom: f.ia?.nom ?? ""; couleur: Ias.couleur(f.onglet)
                     onOuvrir: f.lancer(f.onglet)
                     onRevenir: f.revenirDedans(f.onglet)
                 }
@@ -340,16 +431,17 @@ Window {
                 Connections {
                     target: Ile
                     function onDehorsChange() {
-                        if (Ile.museDehors) pageMuse.active = false
-                        if (Ile.claudeDehors) webClaude.active = false
-                        if (Ile.autresDehors) pageAutres.liberer()
+                        const n = Ile.navigateur
+                        if (Ias.dehors(n, "muse")) pageMuse.active = false
+                        if (Ias.dehors(n, "claude")) webClaude.active = false
+                        f.ouvertes = f.ouvertes.filter(c => !Ias.dehors(n, c))
                     }
                 }
                 Connections { target: pageMuse.item?.site ?? null; function onVersNavigateur() { Qt.callLater(f.passerDehors, "muse") } }
                 Connections { target: webClaude.item?.site ?? null; function onVersNavigateur() { Qt.callLater(f.passerDehors, "claude") } }
                 Connections { target: pageMuse.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "muse") } }
                 Connections { target: webClaude.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "claude") } }
-                PageReglages { anchors.fill: parent; visible: f.onglet === "reglages" }
+                PageReglages { anchors.fill: parent; visible: f.onglet === "reglages"; mesIas: f.mesIas; onRetirer: cle => f.retirer(cle) }
             }
         }
 

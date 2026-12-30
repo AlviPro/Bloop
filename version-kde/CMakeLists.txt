@@ -30,7 +30,7 @@ qt_add_qml_module(ondine
   RESOURCE_PREFIX /qt/qml
   QML_FILES
     qml/Main.qml qml/Goutte.qml qml/Vagues.qml qml/Bouton.qml qml/Interrupteur.qml
-    qml/Demande.qml qml/PageAutres.qml qml/Attente.qml qml/Moteur.qml qml/PageDehors.qml qml/PageWeb.qml qml/SiteWeb.qml qml/Onglet.qml qml/PageClaude.qml qml/PageAgents.qml qml/PageReglages.qml)
+    qml/Demande.qml qml/PageAutres.qml qml/Attente.qml qml/Moteur.qml qml/PageDehors.qml qml/PageWeb.qml qml/SiteWeb.qml qml/Onglet.qml qml/PageClaude.qml qml/PageAgents.qml qml/PageReglages.qml qml/Ias.js)
 target_link_libraries(ondine PRIVATE
   Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Qml Qt6::Quick Qt6::QuickControls2
   KF6::WindowSystem)

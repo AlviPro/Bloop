@@ -45,7 +45,8 @@ button:disabled { opacity: .45; cursor: default; }
 .onglet.actif { border-color: var(--teinte); }
 #onglets { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 #onglets .onglet { flex: none; padding: 0 10px; }
-.courts [data-onglet=autres]:not(.actif) { gap: 3px; } .courts [data-onglet=autres]:not(.actif) span { display: none; }
+#onglets.courts .onglet { padding: 0 6px; gap: 4px; }
+#onglets.courts [data-onglet=autres]:not(.actif) { gap: 3px; } .courts [data-onglet=autres]:not(.actif) span { display: none; }
 .courts [data-onglet=autres]:not(.actif)::after { content: '+'; font-size: 18px; }
 #onglets.serres .onglet:not(.actif) { padding: 0 6px; } #onglets.serres .onglet:not(.actif) span { display: none; }
 .vide { flex: 1; }

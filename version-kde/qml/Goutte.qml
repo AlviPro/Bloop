@@ -1,7 +1,8 @@
 import QtQuick
 import QtQuick.Shapes
+import "Ias.js" as Ias
 
-// La goutte d'Ondine : bleue pour Muse, orange pour Claude, verte pour les autres IA.
+// La goutte d'Ondine, à la couleur de l'IA dont il est question (palette dans Ias.js).
 Item {
     id: g
     // dort | veille | pense | alerte | content
@@ -9,8 +10,7 @@ Item {
     property point regard: Qt.point(0, 0)
     property bool anime: true
     property string couleur: "bleue"
-    readonly property var teintes: ({ orange: ["#ffd9ae", "#f9a05c", "#e8713a"], verte: ["#c5f0cb", "#63c98a", "#2f9e68"] })[couleur]
-                                   ?? ["#b9d8ff", "#62a2f5", "#3b7de0"]
+    readonly property var teintes: Ias.TEINTES[couleur] ?? Ias.TEINTES.bleue
     readonly property real u: width / 100
     implicitWidth: 40
     implicitHeight: 40
@@ -109,7 +109,7 @@ Item {
                 Rectangle {
                     required property real modelData
                     x: modelData - 5; y: 69; width: 10; height: 6; radius: 3
-                    color: g.couleur === "orange" ? "#ffc3a8" : "#f0a8c8"; opacity: 0.7
+                    color: ["orange", "rouge", "rose", "ambre"].includes(g.couleur) ? "#ffc3a8" : "#f0a8c8"; opacity: 0.7
                 }
             }
             Shape {

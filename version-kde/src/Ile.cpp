@@ -117,9 +117,24 @@ void Ile::ouvrirLien(const QString &lien)
         QDesktopServices::openUrl(u);
 }
 
-bool Ile::dehors(const QString &site)
+QVariantMap Ile::navigateur() const
 {
-    return QSettings("ondine", "ondine").value("navigateur/" + site, false).toBool();
+    QSettings r("ondine", "ondine");
+    r.beginGroup("navigateur");
+    QVariantMap m;
+    for (const QString &k : r.childKeys())
+        m[k] = r.value(k).toBool();
+    return m;
+}
+
+QStringList Ile::ias() const { return QSettings("ondine", "ondine").value("ias/liste").toStringList(); }
+
+void Ile::setIas(const QStringList &l)
+{
+    QSettings r("ondine", "ondine");
+    r.setValue("ias/liste", l);
+    r.sync();
+    emit iasChange();
 }
 
 void Ile::setDehors(const QString &site, bool oui)
