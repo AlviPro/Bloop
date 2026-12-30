@@ -5,7 +5,7 @@ Tes IA dans une petite île en haut de l'écran, sur **Windows, Mac et Linux**.
 <img src="ressources/apercu.png" width="420" alt="Premier démarrage : choix des IA que l'on utilise">
 
 Au premier démarrage, Ondine demande **quelles IA tu utilises** et n'affiche que celles-là.
-Trois gouttes pour s'y retrouver : bleue pour Muse, orange pour Claude, verte pour toutes les autres.
+Chacune a son onglet et sa goutte de couleur : bleue pour Muse, orange pour Claude, grise pour ChatGPT…
 
 ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta AI, Mistral, Muse, Perplexity, Poe, Qwen, Z.ai.
 
@@ -28,7 +28,8 @@ Les avertissements de Windows et de macOS viennent de l'absence de certificat pa
 - **Ouvrir** : passe la souris sur la languette en haut de l'écran, puis clique. L'icône de la barre système fonctionne aussi.
 - **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Ondine retient sa place ; ⚙ › *Remettre en haut* la ramène.
 - **Fermer** : Échap, ou un clic ailleurs.
-- **Changer d'IA** : ⚙ › *Mes IA* › *Modifier*.
+- **Ajouter une IA** : onglet *Autres IA*, touche une goutte, puis *Valider*. Un nouvel onglet apparaît, à sa couleur.
+- **Retirer une IA** : ⚙ › *Mes IA* › *Modifier*.
 - **Se connecter** : chaque IA garde sa propre connexion. Pour un lien ou un code reçu par e-mail, copie-le puis *Coller le lien ou le code*.
 - **Google refuse la connexion ?** C'est fréquent dans une application. *Passer par le navigateur* utilise ta connexion habituelle.
 
@@ -49,7 +50,7 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
     npm run installeurs
 
 - `src/principal.js` : fenêtre, sites, autorisations, réglages
-- `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre
+- `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre, avec une couleur de la palette (`TEINTES`, dans `interface.js`)
 - `src/interface/` : ce qui est dessiné dans l'île
 - `essais/essai.js` : essais de bout en bout, avec un profil jetable
 - `version-kde/` : l'Ondine d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland

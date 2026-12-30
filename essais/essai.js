@@ -27,6 +27,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     const texte = () => ui('document.body.innerText')
     const clic = async s => { await ui(`document.querySelector(${JSON.stringify(s)}).click()`); await pause(250) }
     const bouton = async t => { await ui(`[...document.querySelectorAll('button')].find(b => b.textContent.includes(${JSON.stringify(t)})).click()`); await pause(250) }
+    const onglets = () => ui("[...document.querySelectorAll('[data-onglet]')].map(b => b.dataset.onglet).join()")
     const site = (cle, code) => o.vues.get(cle).vue.webContents.executeJavaScript(code)
     const pret = cle => attendre(() => o.vues.get(cle)?.pret)
     const photo = async n => { if (!CAP) return; await pause(500); fs.mkdirSync(CAP, { recursive: true }); fs.writeFileSync(path.join(CAP, n + '.png'), (await w.capturePage()).toPNG()) }
@@ -40,22 +41,42 @@ serveur.listen(0, '127.0.0.1', async () => {
     for (const c of ['claude', 'chatgpt', 'mistral']) await clic(`[data-cle=${c}]`)
     await photo('2-choix')
     await clic('#valider'); await pret('claude')
-    ok('seuls les onglets choisis apparaissent', await ui("[...document.querySelectorAll('[data-onglet]')].map(b => b.dataset.onglet).join()") === 'claude,autres')
+    ok('seuls les onglets choisis apparaissent', await onglets() === 'claude,chatgpt,mistral,autres')
     ok('le choix est enregistré', JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral')
     ok("le site s'affiche dans l'île", await site('claude', 'document.title') === 'Local')
     const b = o.vues.get('claude').vue.getBounds(), f = o.fenetre().getBounds()
     ok('le site est bien placé', b.x === 26 && b.width === 588 && b.y > 60 && b.y + b.height <= f.height - 14, b)
 
-    // Autres IA
-    await clic('[data-onglet=autres]')
-    ok('la grille ne montre que les IA choisies', await ui("[...document.querySelectorAll('[data-cle]')].map(b => b.dataset.cle).join()") === 'chatgpt,mistral')
-    await photo('3-grille')
-    await clic('[data-cle=chatgpt]'); await pret('chatgpt')
+    // Un onglet par IA
+    await clic('[data-onglet=chatgpt]'); await pret('chatgpt')
     await site('chatgpt', "localStorage.setItem('k', 'chatgpt')")
-    o.actions.autre('mistral'); await photo('4-ouverture'); await pret('mistral')
+    ok('avec trois IA, chaque onglet montre son nom', await ui("['claude', 'chatgpt', 'mistral'].every(c => document.querySelector(`[data-onglet=${c}] span`).offsetWidth > 0)"))
+    await clic('[data-onglet=mistral]'); await photo('4-ouverture'); await pret('mistral')
     ok('sessions séparées entre IA', await site('mistral', "localStorage.getItem('k')") === null)
-    ok('une seule autre IA chargée à la fois', !o.vues.has('chatgpt'))
-    o.actions.autre('chatgpt'); await pret('chatgpt')
+
+    // Autres IA : choisir une goutte, valider, un onglet apparaît
+    await clic('[data-onglet=autres]')
+    ok('la galerie ne montre que les IA pas encore ajoutées', await ui("document.querySelectorAll('.tuile').length === 13 && !document.querySelector('.tuile[data-cle=chatgpt]')"))
+    ok('impossible de valider sans choisir une goutte', await ui("document.getElementById('valider').disabled"))
+    await photo('3-galerie')
+    await clic('[data-cle=gemini]'); await clic('[data-cle=perplexity]')
+    ok('une seule goutte choisie à la fois', await ui("[...document.querySelectorAll('.tuile.prise')].map(b => b.dataset.cle).join()") === 'perplexity')
+    ok("rien n'est ajouté avant de valider", o.reglages().ias.join() === 'claude,chatgpt,mistral' && (await texte()).includes('onglet à goutte turquoise'))
+    await photo('3-galerie-choix')
+    await clic('#valider'); await pret('perplexity')
+    ok("l'IA validée a son onglet, ouvert et à la suite", await onglets() === 'claude,chatgpt,mistral,perplexity,autres' && o.etat.onglet === 'perplexity', await onglets())
+    ok("l'ajout est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral,perplexity')
+    const { CATALOGUE } = require('../src/catalogue')
+    ok('chaque IA a sa couleur, présente dans la palette', new Set(CATALOGUE.map(i => i.couleur)).size === 16 && await ui(`${JSON.stringify(CATALOGUE.map(i => i.couleur))}.every(c => TEINTES[c] && c !== 'verte')`))
+    ok('la goutte de ChatGPT est grise', CATALOGUE.find(i => i.cle === 'chatgpt').couleur === 'grise')
+    await photo('3-onglet-ajoute')
+    o.actions.ajouter('duck'); await pret('duck')
+    ok('quatre sites ouverts au plus, les plus récents', [...o.vues.keys()].join() === 'chatgpt,mistral,perplexity,duck', [...o.vues.keys()])
+    o.actions.choisir(CATALOGUE.map(i => i.cle)); await pause(400); await clic('[data-onglet=huggingchat]')
+    ok('avec 16 IA, les boutons restent visibles et l’onglet actif aussi', await ui("(() => { const v = s => document.querySelector(s).getBoundingClientRect(); const r = v('#onglets'), a = v('.onglet.actif'); return v('[title^=Fermer]').right <= innerWidth - 10 && a.left >= r.left - 1 && a.right <= r.right + 1 && !document.querySelector('[data-onglet=autres]') })()"))
+    await photo('3-tous')
+    o.actions.choisir(['claude', 'chatgpt', 'mistral']); await pause(200)
+    await clic('[data-onglet=chatgpt]'); await pret('chatgpt')
     ok('session retrouvée au retour', await site('chatgpt', "localStorage.getItem('k')") === 'chatgpt')
     ok("le site n'a pas accès au programme", await site('chatgpt', 'typeof window.ondine + typeof require + typeof process') === 'undefinedundefinedundefined')
 
@@ -74,7 +95,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     await clic('[title=Réglages]'); await bouton('Modifier')
     ok('les choix actuels sont cochés', await ui("[...document.querySelectorAll('.prise')].map(b => b.dataset.cle).join()") === 'claude,chatgpt,mistral')
     await clic('[data-cle=claude]'); await clic('[data-cle=muse]'); await clic('#valider'); await pret('muse')
-    ok('le choix se modifie ensuite', !o.vues.has('claude') && await ui("[...document.querySelectorAll('[data-onglet]')].map(b => b.dataset.onglet).join()") === 'muse,autres')
+    ok('le choix se modifie ensuite', !o.vues.has('claude') && await onglets() === 'chatgpt,mistral,muse,autres')
 
     // Lancement automatique (fichier jetable sous Linux ; ailleurs, on ne touche pas au système)
     if (process.platform === 'linux') {

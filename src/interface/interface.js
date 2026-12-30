@@ -3,6 +3,7 @@ const $ = id => document.getElementById(id)
 const agir = window.ondine.agir
 let e = null            // dernier état reçu
 let prises = null       // sélection en cours sur la page de choix
+let visee = null         // IA choisie dans « Autres IA », pas encore validée
 let dessine = ''        // évite de redessiner une page inchangée
 
 // Crée un élément ; les textes passent par textContent, jamais par du HTML.
@@ -14,10 +15,19 @@ function h (balise, options = {}, ...enfants) {
 }
 const bouton = (texte, clic, classe = '', plus = {}) => h('button', { classe: 'bouton ' + classe, clic, ...plus }, texte)
 
-const TEINTES = { bleue: ['#b9d8ff', '#62a2f5', '#3b7de0'], orange: ['#ffd9ae', '#f9a05c', '#e8713a'], verte: ['#c5f0cb', '#63c98a', '#2f9e68'] }
+// Palette des gouttes : clair, moyen, foncé. Le vert est réservé à l'onglet « Autres IA ».
+const TEINTES = {
+  bleue: ['#b9d8ff', '#62a2f5', '#3b7de0'], orange: ['#ffd9ae', '#f9a05c', '#e8713a'], verte: ['#c5f0cb', '#63c98a', '#2f9e68'],
+  grise: ['#e6e9ee', '#a9b1bd', '#757e8c'], violette: ['#dccbff', '#a07cf0', '#7550cf'], rouge: ['#ffc9c4', '#f0706a', '#cc4145'],
+  turquoise: ['#bdf2ee', '#45c2bd', '#1f928f'], rose: ['#ffd0e6', '#f383b5', '#d1558d'], brune: ['#ead3c0', '#b98a67', '#8a5f41'],
+  jaune: ['#fff0ad', '#f3c93c', '#c79a10'], lilas: ['#f0d5fa', '#cf93e6', '#a763c2'], indigo: ['#c9ceff', '#6f78e8', '#484fc0'],
+  azur: ['#cbeeff', '#5cc3f0', '#2795c9'], anis: ['#e5f5b0', '#a9cf4b', '#7a9f22'], prune: ['#efc3dc', '#b0588f', '#823768'],
+  ambre: ['#ffe3a6', '#eea52e', '#bf7a0e'], marine: ['#b9cbe8', '#4f74b3', '#2f5190']
+}
+const teinte = couleur => ({ style: `--teinte: ${TEINTES[couleur][2]}` })
 let numero = 0
 function goutte (couleur, taille, humeur = 'veille') {
-  const t = TEINTES[couleur], id = 'g' + ++numero, joue = couleur === 'orange' ? '#ffc3a8' : '#f0a8c8'
+  const t = TEINTES[couleur], id = 'g' + ++numero, joue = ['orange', 'rouge', 'rose', 'ambre'].includes(couleur) ? '#ffc3a8' : '#f0a8c8'
   const boite = document.createElement('template') // texte constant : aucune donnée extérieure
   boite.innerHTML = `<svg class="goutte ${humeur}" viewBox="0 0 100 100" width="${taille}" height="${taille}" aria-hidden="true">
     <defs><linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="34" y1="6" x2="66" y2="96"><stop stop-color="${t[0]}"/><stop offset=".45" stop-color="${t[1]}"/><stop offset="1" stop-color="${t[2]}"/></linearGradient></defs>
@@ -46,11 +56,11 @@ function vagues () {
 }
 
 const ia = cle => e.catalogue.find(i => i.cle === cle)
-const aAutres = () => e.ias.some(c => c !== 'muse' && c !== 'claude')
-const couleurDe = nom => ({ claude: 'orange', autres: 'verte' })[nom] ?? 'bleue'
+const restantes = () => e.catalogue.filter(i => !e.ias.includes(i.cle))
+const couleurDe = nom => nom === 'autres' ? 'verte' : ia(nom)?.couleur ?? 'bleue'
 
 function carte (i, options, coche) {
-  return h('button', { classe: `carte ${i.couleur}`, ...options }, h('span', { classe: 'rond' }, i.nom[0]),
+  return h('button', { classe: 'carte', ...teinte(i.couleur), ...options }, goutte(i.couleur, 40),
     h('span', { classe: 'mots' }, h('b', {}, i.nom), h('span', {}, i.par), h('span', {}, i.note)), coche && h('span', { classe: 'coche' }, '✓'))
 }
 function pageChoix () {
@@ -64,7 +74,7 @@ function pageChoix () {
   maj()
   return [
     h('h1', {}, e.premier ? 'Bienvenue ! Quelles IA utilises-tu ?' : 'Quelles IA utilises-tu ?'),
-    h('p', { classe: 'sous' }, 'Coche celles que tu possèdes : seules celles-là apparaîtront. Tu pourras changer dans les réglages.'),
+    h('p', { classe: 'sous' }, 'Coche celles que tu possèdes : chacune aura son onglet et sa goutte. Tu pourras changer dans les réglages.'),
     h('div', { classe: 'grille' }, ...e.catalogue.map(i => {
       const c = carte(i, { role: 'checkbox', 'aria-checked': prises.has(i.cle), 'data-cle': i.cle }, true)
       c.classList.toggle('prise', prises.has(i.cle))
@@ -77,34 +87,44 @@ function pageChoix () {
     h('div', { classe: 'pied' }, compte, !e.premier && bouton('Annuler', () => { prises = null; agir('onglet', 'reglages') }, 'doux'), valider)
   ]
 }
-function pageGrille () {
+// « Autres IA » : on touche une goutte, on valide, et l'IA reçoit son propre onglet.
+function pageAutres () {
+  const apercu = h('div', { classe: 'apercu', role: 'status' })
+  const valider = bouton('Valider', () => agir('ajouter', visee), 'plein', { id: 'valider' })
+  const tuiles = restantes().map(i => h('button', { classe: 'tuile', role: 'radio', 'data-cle': i.cle, ...teinte(i.couleur), clic: () => { visee = i.cle; maj() } },
+    goutte(i.couleur, 58), h('b', {}, i.nom), h('span', {}, i.par)))
+  const maj = () => {
+    const i = visee && ia(visee)
+    for (const t of tuiles) { const oui = t.dataset.cle === visee; t.classList.toggle('prise', oui); t.setAttribute('aria-checked', oui) }
+    valider.disabled = !i
+    apercu.replaceChildren(...(i ? [goutte(i.couleur, 34), h('span', {}, h('b', {}, i.nom), `${i.note} · onglet à goutte ${i.couleur}`)] : [h('span', {}, 'Touche une goutte pour la choisir')]))
+  }
+  maj()
   return [
-    h('h1', {}, 'Quelle IA veux-tu ouvrir ?'),
-    h('p', { classe: 'sous' }, e.dehors.autres ? "Elles s'ouvrent dans ton navigateur, avec sa connexion." : "Chacune garde sa propre connexion dans l'île."),
-    h('div', { classe: 'grille' }, ...e.catalogue.filter(i => i.couleur === 'verte' && e.ias.includes(i.cle)).map(i => carte(i, { clic: () => agir('autre', i.cle), 'data-cle': i.cle }))),
-    h('div', { classe: 'pied' }, bouton('Ajouter une IA', () => agir('onglet', 'choix'), 'accent'))
+    h('h1', {}, 'Quelle IA veux-tu ajouter ?'),
+    h('p', { classe: 'sous' }, 'Elle aura son propre onglet, avec une goutte à sa couleur.'),
+    h('div', { classe: 'grille galerie', role: 'radiogroup', 'aria-label': 'IA à ajouter' }, ...tuiles),
+    h('div', { classe: 'pied' }, apercu, valider)
   ]
 }
 function reglage (titre, detail, actif, clic) {
   return h('button', { classe: 'reglage', role: 'switch', 'aria-checked': !!actif, clic }, h('span', {}, h('b', {}, titre), detail && h('small', {}, detail)), h('i'))
 }
+const NAVIGATEUR = { claude: 'Utile si tu te connectes avec Google ou Apple.', gemini: 'Conseillé : Gemini demande un compte Google.' }
 function pageReglages () {
   const nav = (nom, titre, detail) => reglage(titre, detail, e.dehors[nom], () => agir('dehors', { nom, oui: !e.dehors[nom] }))
   return [h('div', { classe: 'reglages' },
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Mes IA'), h('small', {}, e.ias.map(c => ia(c).nom).join(', '))), bouton('Modifier', () => agir('onglet', 'choix'), 'accent')),
-    e.ias.includes('muse') && nav('muse', 'Ouvrir Muse dans le navigateur', "Avec ta connexion habituelle, au lieu de l'île."),
-    e.ias.includes('claude') && nav('claude', 'Ouvrir Claude dans le navigateur', 'Utile si tu te connectes avec Google ou Apple.'),
-    aAutres() && nav('autres', 'Ouvrir les autres IA dans le navigateur', 'Conseillé pour Gemini, qui demande un compte Google.'),
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
-    reglage('Lancer Ondine au démarrage', '', e.auto, () => agir('auto', !e.auto)))]
+    reglage('Lancer Ondine au démarrage', '', e.auto, () => agir('auto', !e.auto)),
+    ...e.ias.map(c => nav(c, `Ouvrir ${ia(c).nom} dans le navigateur`, NAVIGATEUR[c] ?? "Avec ta connexion habituelle, au lieu de l'île.")))]
 }
 function pageSite () {
-  const g = e.onglet, i = ia(g === 'autres' ? e.autre : g), v = e.vue
+  const g = e.onglet, i = ia(g), v = e.vue
   const versNavigateur = () => { agir('lancer') }
-  const tete = g === 'autres' && h('div', { classe: 'tete' }, bouton('‹  Choisir une autre IA', () => agir('grille'), 'doux'), h('b', {}, i.nom))
-  let dedans = null, classe = i.couleur
+  let dedans = null, classe = ''
   if (e.dehors[g]) {
-    classe += ' nu'
+    classe = 'nu'
     dedans = h('div', { classe: 'centre' }, goutte(i.couleur, 104), h('h1', {}, i.nom + " s'ouvre dans ton navigateur"), h('p', { classe: 'sous' }, 'Il y utilise la connexion de ton navigateur.'),
       bouton('Ouvrir ' + i.nom, versNavigateur, 'plein'), bouton("Afficher dans l'île", () => agir('dehors', { nom: g, oui: false }), 'doux'))
   } else if (v?.panne) {
@@ -112,24 +132,33 @@ function pageSite () {
   } else if (!v?.pret) {
     dedans = h('div', { classe: 'centre' }, goutte(i.couleur, 92, 'pense'), h('h1', {}, i.nom + " s'ouvre…"), h('div', { classe: 'piste' }, h('i')))
   }
-  return [tete, h('div', { id: 'zone', classe }, dedans),
+  return [h('div', { id: 'zone', classe, ...teinte(i.couleur) }, dedans),
     e.permission && h('div', { classe: 'bande question', role: 'alert' }, h('span', {}, e.permission), bouton('Refuser', () => agir('repondre', false), 'negatif'), bouton('Autoriser', () => agir('repondre', true), 'plein')),
     v?.connexion && v.pret && !v.panne && h('div', { classe: 'bande' }, "Un lien ou un code reçu par e-mail ? Copie-le, puis colle-le ici (pour un code, clique d'abord dans son champ). Si Google refuse la connexion, passe par le navigateur.",
       h('div', {}, bouton('Coller le lien ou le code', () => agir('coller'), 'plein'), bouton('Passer par le navigateur', () => { versNavigateur(); agir('dehors', { nom: g, oui: true }) }, 'accent')))]
 }
 function barre () {
-  const o = (nom, texte) => h('button', { classe: `onglet ${couleurDe(nom)}${e.onglet === nom ? ' actif' : ''}`, 'data-onglet': nom, clic: () => agir('onglet', nom) }, goutte(couleurDe(nom), 30), texte)
+  const o = (nom, texte) => h('button', { classe: `onglet${e.onglet === nom ? ' actif' : ''}`, ...teinte(couleurDe(nom)), 'data-onglet': nom, title: texte, 'aria-label': texte, clic: () => agir('onglet', nom) }, goutte(couleurDe(nom), 30), h('span', {}, texte))
   const icone = (t, aide, clic) => bouton(t, clic, 'icone', { title: aide, 'aria-label': aide })
-  const site = e.onglet === 'muse' || e.onglet === 'claude' || (e.onglet === 'autres' && !e.grille)
   return [
     e.premier && h('span', { classe: 'onglet' }, goutte('bleue', 30), goutte('orange', 30), goutte('verte', 30)),
-    ...(e.premier ? [] : [e.ias.includes('muse') && o('muse', 'Muse'), e.ias.includes('claude') && o('claude', 'Claude'), aAutres() && o('autres', 'Autres IA')]),
+    !e.premier && h('div', { id: 'onglets' }, ...e.ias.map(c => o(c, ia(c).nom)), restantes().length && o('autres', 'Autres IA')),
     h('span', { classe: 'vide' }),
     e.vue && icone('⟳', 'Recharger la page', () => agir('recharger')),
-    site && !e.dehors[e.onglet] && icone('↗', 'Ouvrir dans le navigateur', () => agir('lancer')),
+    ia(e.onglet) && !e.dehors[e.onglet] && icone('↗', 'Ouvrir dans le navigateur', () => agir('lancer')),
     !e.premier && icone('⚙', 'Réglages', () => agir('onglet', 'reglages')),
     icone('✕', 'Fermer (Échap)', () => agir('fermer'))
   ]
+}
+// Quand les onglets ne tiennent plus, « Autres IA » se réduit à un +, puis seul l'actif garde son nom ; au-delà, la rangée défile.
+function rangerOnglets (defile) {
+  const r = $('onglets')
+  if (!r) return
+  for (const c of ['courts', 'serres']) if (r.scrollWidth > r.clientWidth) r.classList.add(c)
+  r.scrollLeft = defile
+  const a = r.querySelector('.actif')
+  if (a) r.scrollLeft = Math.min(a.offsetLeft - r.offsetLeft, Math.max(r.scrollLeft, a.offsetLeft - r.offsetLeft + a.offsetWidth - r.clientWidth))
+  r.addEventListener('wheel', ev => { r.scrollLeft += ev.deltaY || ev.deltaX; ev.preventDefault() }, { passive: false })
 }
 function mesurer () {
   const z = $('zone')
@@ -146,14 +175,17 @@ window.ondine.surEtat(n => {
   dessine = cle
   document.body.className = n.forme
   if (n.onglet !== 'choix') prises = null
+  if (n.onglet !== 'autres') visee = null
   if (n.forme === 'pastille') {
-    const de = n.annonce ? n.annonceDe : n.onglet, nom = n.onglet === 'autres' ? ia(n.autre)?.nom ?? 'une autre IA' : ia(n.onglet)?.nom
+    const de = n.annonce ? n.annonceDe : n.onglet, nom = ia(n.onglet)?.nom
     $('pastille').replaceChildren(goutte(couleurDe(de), 32), h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Ondine')))
   }
   if (n.forme !== 'panneau') return agir('zone', null)
   const defile = $('page').querySelector('.grille, .reglages')?.scrollTop ?? 0
+  const rangee = $('onglets')?.scrollLeft ?? 0
   $('barre').replaceChildren(...barre().filter(Boolean))
-  const page = n.premier || n.onglet === 'choix' ? pageChoix() : n.onglet === 'reglages' ? pageReglages() : n.onglet === 'autres' && n.grille ? pageGrille() : pageSite()
+  rangerOnglets(rangee)
+  const page = n.premier || n.onglet === 'choix' ? pageChoix() : n.onglet === 'reglages' ? pageReglages() : n.onglet === 'autres' ? pageAutres() : pageSite()
   $('page').replaceChildren(...page.filter(Boolean))
   const d = $('page').querySelector('.grille, .reglages'); if (d) d.scrollTop = defile
   mesurer()

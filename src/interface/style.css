@@ -42,7 +42,12 @@ button:disabled { opacity: .45; cursor: default; }
 .onglet { display: flex; align-items: center; gap: 7px; height: 42px; padding: 0 14px; border-radius: 21px; border: 2px solid transparent; color: var(--doux); font-size: 15px; font-weight: 500; }
 .onglet:hover { background: var(--voile); }
 .onglet.actif { background: var(--carte-survol); color: var(--texte); font-weight: 600; }
-.onglet.actif.bleue { border-color: #4f90ec; } .onglet.actif.orange { border-color: #f08a4b; } .onglet.actif.verte { border-color: #3fb277; }
+.onglet.actif { border-color: var(--teinte); }
+#onglets { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#onglets .onglet { flex: none; padding: 0 10px; }
+.courts [data-onglet=autres]:not(.actif) { gap: 3px; } .courts [data-onglet=autres]:not(.actif) span { display: none; }
+.courts [data-onglet=autres]:not(.actif)::after { content: '+'; font-size: 18px; }
+#onglets.serres .onglet:not(.actif) { padding: 0 6px; } #onglets.serres .onglet:not(.actif) span { display: none; }
 .vide { flex: 1; }
 .bouton { height: 32px; padding: 0 14px; border-radius: 16px; font-weight: 500; white-space: nowrap; }
 .bouton:hover:enabled { background-color: var(--voile); }
@@ -57,17 +62,20 @@ h1 { font-size: 19px; font-weight: 600; padding: 0 4px; }
 .carte { position: relative; display: flex; align-items: center; gap: 11px; height: 66px; padding: 0 12px; border-radius: 16px; border: 2px solid transparent; background: var(--carte); text-align: left; }
 .carte:hover { background: var(--carte-survol); border-color: var(--teinte); }
 .carte.prise { border-color: var(--teinte); background: var(--carte-survol); }
-.carte .rond { flex: none; width: 38px; height: 38px; border-radius: 19px; display: grid; place-items: center; font-size: 18px; font-weight: 600; background: color-mix(in srgb, var(--teinte) 24%, transparent); }
 .carte .mots { min-width: 0; flex: 1; font-size: 11.5px; color: var(--doux); }
 .carte .mots * { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .carte b { font-size: 14px; font-weight: 600; color: var(--texte); }
 .carte .coche { flex: none; width: 20px; height: 20px; border-radius: 10px; border: 2px solid var(--doux); display: grid; place-items: center; color: transparent; font-size: 13px; line-height: 1; }
 .carte.prise .coche { background: var(--teinte); border-color: var(--teinte); color: #fff; }
-.bleue { --teinte: #4f90ec; } .orange { --teinte: #f08a4b; } .verte { --teinte: #3fb277; }
+.galerie { grid-template-columns: repeat(4, 1fr); }
+.tuile { display: flex; flex-direction: column; align-items: center; min-width: 0; padding: 14px 6px 12px; border-radius: 18px; border: 2px solid transparent; background: color-mix(in srgb, var(--teinte) 10%, var(--carte)); font-size: 11.5px; color: var(--doux); transition: transform .15s; }
+.tuile:hover { transform: translateY(-2px); background: color-mix(in srgb, var(--teinte) 18%, var(--carte)); }
+.tuile.prise { border-color: var(--teinte); background: color-mix(in srgb, var(--teinte) 24%, var(--carte)); }
+.tuile b { margin-top: 6px; font-size: 14px; font-weight: 600; color: var(--texte); }
+.apercu { flex: 1; min-width: 0; min-height: 36px; display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--doux); }
+.apercu b { display: block; font-size: 14px; font-weight: 600; color: var(--texte); }
 .pied { display: flex; align-items: center; justify-content: flex-end; gap: 10px; padding: 4px; }
 .pied .sous { flex: 1; }
-.tete { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
-.tete b { padding-right: 8px; font-weight: 600; }
 #zone { flex: 1; min-height: 0; border-radius: 16px; background: var(--surface); display: grid; place-items: center; }
 .centre { display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; padding: 30px; max-width: 480px; }
 #zone.nu { background: none; }

@@ -8,7 +8,7 @@ const IA = Object.fromEntries(CATALOGUE.map(i => [i.cle, i]))
 const ESSAI = app.isPackaged ? '' : process.env.ONDINE_ADRESSE_ESSAI || '' // remplace tous les sites pendant les essais
 const WINDOWS = process.platform === 'win32' || (ESSAI && process.env.ONDINE_ESSAI_WINDOWS === '1')
 const adresse = cle => ESSAI || IA[cle].url
-const groupe = cle => cle === 'muse' || cle === 'claude' ? cle : 'autres'
+const SITES_MAX = 4 // sites gardés ouverts en même temps, pour ménager la mémoire
 const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
 let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false
@@ -16,15 +16,20 @@ const vues = new Map()       // cle -> { vue, pret, panne }
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
 const EN_HAUT = { ecran: null, x: 0.5, y: 0 } // place de la barre : écran, puis proportion de la largeur et de la hauteur libres
 let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT }
-const etat = { forme: 'languette', onglet: 'choix', autre: null, grille: true, annonce: '', annonceDe: 'muse' }
+const etat = { forme: 'languette', onglet: 'choix', annonce: '', annonceDe: null } // onglet : une IA, 'autres' (en ajouter une), 'reglages' ou 'choix'
 
 // ---- réglages
 const fichier = () => path.join(app.getPath('userData'), 'reglages.json')
 function lire () {
   try {
     const r = JSON.parse(fs.readFileSync(fichier(), 'utf8'))
-    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: { ...r.dehors }, permissions: { ...r.permissions }, place: placeLue(r.place) }
+    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: dehorsLu(r.dehors), permissions: { ...r.permissions }, place: placeLue(r.place) }
   } catch {} // premier démarrage, ou fichier illisible : on repose la question
+}
+// Avant la 2.2, un seul réglage valait pour toutes les IA autres que Muse et Claude.
+function dehorsLu (d) {
+  const { autres, ...reste } = { ...d }
+  return autres ? { ...Object.fromEntries(CATALOGUE.filter(i => i.cle !== 'muse' && i.cle !== 'claude').map(i => [i.cle, true])), ...reste } : reste
 }
 const borner = n => Math.min(1, Math.max(0, n))
 const placeLue = p => Number.isFinite(p?.x) && Number.isFinite(p?.y) ? { ecran: p.ecran ?? null, x: borner(p.x), y: borner(p.y) } : EN_HAUT
@@ -91,8 +96,7 @@ function suivre (pointeur) {
 const repos = () => etat.annonce ? 'pastille' : 'languette'
 function courante () { // IA dont le site doit être à l'écran
   if (etat.forme !== 'panneau') return null
-  const cle = etat.onglet === 'autres' ? (etat.grille ? null : etat.autre) : IA[etat.onglet] ? etat.onglet : null
-  return cle && !reglages.dehors[groupe(cle)] ? cle : null
+  return IA[etat.onglet] && !reglages.dehors[etat.onglet] ? etat.onglet : null
 }
 function ouvrir (onglet) {
   if (premier()) onglet = 'choix'
@@ -107,19 +111,19 @@ function ouvrir (onglet) {
 }
 function fermer () {
   if (etat.forme !== 'panneau') return
-  if (etat.onglet === 'choix' && !premier()) etat.onglet = premierOnglet()
+  if (['choix', 'autres'].includes(etat.onglet) && !premier()) etat.onglet = premierOnglet()
   former(repos())
   fen.blur()
 }
 const basculer = () => etat.forme === 'panneau' ? fermer() : ouvrir()
 function annoncer (texte, cle) {
   if (etat.forme === 'panneau') return
-  Object.assign(etat, { annonce: texte, annonceDe: groupe(cle) })
+  Object.assign(etat, { annonce: texte, annonceDe: cle })
   former('pastille')
   clearTimeout(minuteurAnnonce)
   minuteurAnnonce = setTimeout(() => { etat.annonce = ''; if (etat.forme === 'pastille' && !glisse) former('languette') }, 6000)
 }
-const premierOnglet = () => groupe(reglages.ias.find(c => c === 'muse') || reglages.ias.find(c => c === 'claude') || 'autres')
+const premierOnglet = () => reglages.ias[0]
 
 // ---- sites
 function dans (cle, u) { // le site de l'IA et les pages de connexion restent dans l'île
@@ -208,8 +212,11 @@ function liberer (cle) {
   v.vue.webContents.close()
 }
 function charger () {
-  const cle = etat.onglet === 'autres' ? (etat.grille ? null : etat.autre) : IA[etat.onglet] ? etat.onglet : null
-  if (cle && !reglages.dehors[groupe(cle)] && !vues.has(cle)) creer(cle)
+  const cle = etat.onglet
+  if (!IA[cle] || reglages.dehors[cle]) return
+  const v = vues.get(cle)
+  if (v) { vues.delete(cle); vues.set(cle, v) } else creer(cle) // la plus récente en dernier
+  for (const c of [...vues.keys()].slice(0, -SITES_MAX)) liberer(c)
 }
 function disposer () {
   const cle = courante()
@@ -258,42 +265,33 @@ const actions = {
     former(dansCadre(screen.getCursorScreenPoint(), b.x, b.y, b.width, b.height) ? 'pastille' : repos())
   },
   recentrer () { reglages.place = EN_HAUT; ecrire(); former(etat.forme) },
-  ouvrir () { ouvrir(etat.annonce ? (premier() || reglages.ias.some(c => groupe(c) === etat.annonceDe) ? etat.annonceDe : null) : null) },
+  ouvrir () { ouvrir(etat.annonce ? (premier() || reglages.ias.includes(etat.annonceDe) ? etat.annonceDe : null) : null) },
   fermer,
   onglet (nom) {
-    if (!['muse', 'claude', 'autres', 'reglages', 'choix'].includes(nom) || premier()) return
-    if (nom === 'autres' && etat.onglet === 'autres') etat.grille = true // un second clic revient au choix
+    if (![...reglages.ias, 'autres', 'reglages', 'choix'].includes(nom) || premier()) return
     ouvrir(nom)
   },
-  grille () { etat.grille = true; ouvrir('autres') },
-  autre (cle) {
-    if (!reglages.ias.includes(cle) || groupe(cle) !== 'autres') return
-    if (reglages.dehors.autres) { dehors(adresse(cle)); return fermer() }
-    if (etat.autre !== cle) { if (etat.autre) liberer(etat.autre); etat.autre = cle } // une seule à la fois, pour ménager la mémoire
-    etat.grille = false
-    ouvrir('autres')
-  },
+  ajouter (cle) { if (Object.hasOwn(IA, cle) && !reglages.ias.includes(cle)) actions.choisir([...reglages.ias, cle]) },
   choisir (liste) {
-    const ias = CATALOGUE.map(i => i.cle).filter(c => Array.isArray(liste) && liste.includes(c))
+    if (!Array.isArray(liste)) return
+    // Les onglets déjà là gardent leur place ; les nouveaux arrivent à la suite.
+    const nouvelles = CATALOGUE.map(i => i.cle).filter(c => liste.includes(c) && !reglages.ias.includes(c))
+    const ias = [...reglages.ias.filter(c => liste.includes(c)), ...nouvelles]
     if (!ias.length) return
     reglages.ias = ias
     ecrire()
     for (const c of [...vues.keys()]) if (!ias.includes(c)) liberer(c)
-    if (!ias.includes(etat.autre)) Object.assign(etat, { autre: null, grille: true })
     menuPlateau()
-    ouvrir(premierOnglet())
+    ouvrir(nouvelles[0] ?? premierOnglet())
   },
   dehors ({ nom, oui }) {
-    if (!['muse', 'claude', 'autres'].includes(nom)) return
+    if (!reglages.ias.includes(nom)) return
     reglages.dehors[nom] = !!oui
     ecrire()
-    if (oui) {
-      for (const c of [...vues.keys()]) if (groupe(c) === nom) liberer(c)
-      if (nom === 'autres') Object.assign(etat, { autre: null, grille: true })
-    } else charger()
+    if (oui) liberer(nom); else charger()
     disposer(); diffuser()
   },
-  lancer () { const c = etat.onglet === 'autres' ? etat.autre : etat.onglet; if (IA[c]) { dehors(adresse(c)); fermer() } },
+  lancer () { const c = etat.onglet; if (IA[c]) { dehors(adresse(c)); fermer() } },
   auto (oui) { mettreAuto(!!oui); diffuser() },
   recharger, coller, repondre
 }
@@ -308,7 +306,7 @@ function diffuser () {
 }
 
 function menuPlateau () {
-  const o = [...new Set(reglages.ias.map(groupe))].map(g => ({ label: IA[g]?.nom ?? 'Autres IA', click: () => ouvrir(g) }))
+  const o = reglages.ias.map(c => ({ label: IA[c].nom, click: () => ouvrir(c) }))
   plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Ondine', click: () => ouvrir() }, ...o,
     { label: 'Réglages', click: () => ouvrir('reglages') }, { type: 'separator' }, { label: 'Quitter', click: () => app.quit() }]))
 }
