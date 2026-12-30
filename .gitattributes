@@ -2,3 +2,5 @@ installeurs/*.exe filter=lfs diff=lfs merge=lfs -text
 installeurs/*.dmg filter=lfs diff=lfs merge=lfs -text
 installeurs/*.deb filter=lfs diff=lfs merge=lfs -text
 installeurs/*.AppImage filter=lfs diff=lfs merge=lfs -text
+# Le ZIP « Download ZIP » n'aurait que des pointeurs LFS de 134 octets, que Windows prend pour de vrais .exe.
+/installeurs export-ignore

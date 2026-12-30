@@ -1,5 +1,7 @@
 # Installeurs d'Ondine 2.4.1
 
+**Le plus simple : les liens de la section [Télécharger](../README.md#télécharger) de la page d'accueil.**
+
 | Système | Fichier |
 |---|---|
 | Windows 10/11 | `Ondine-2.4.1-Windows-Installeur.exe` |
