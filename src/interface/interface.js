@@ -95,6 +95,7 @@ function pageReglages () {
     e.ias.includes('muse') && nav('muse', 'Ouvrir Muse dans le navigateur', "Avec ta connexion habituelle, au lieu de l'île."),
     e.ias.includes('claude') && nav('claude', 'Ouvrir Claude dans le navigateur', 'Utile si tu te connectes avec Google ou Apple.'),
     aAutres() && nav('autres', 'Ouvrir les autres IA dans le navigateur', 'Conseillé pour Gemini, qui demande un compte Google.'),
+    h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
     reglage('Lancer Ondine au démarrage', '', e.auto, () => agir('auto', !e.auto)))]
 }
 function pageSite () {
@@ -161,5 +162,14 @@ window.addEventListener('resize', mesurer)
 window.addEventListener('keydown', ev => { if (ev.key === 'Escape') agir('fermer') })
 document.documentElement.addEventListener('mouseenter', () => { if (e && e.forme === 'languette') agir('survol', true) })
 document.documentElement.addEventListener('mouseleave', () => { if (e && e.forme === 'pastille') agir('survol', false) })
-$('pastille').addEventListener('click', () => agir('ouvrir'))
+// La pastille s'ouvre d'un clic et se déplace en glissant ; quelques pixels de marge séparent les deux gestes.
+let prise = null, bouge = false
+$('pastille').addEventListener('pointerdown', ev => { bouge = false; if (ev.button === 0) { prise = { x: ev.clientX, y: ev.clientY }; ev.currentTarget.setPointerCapture(ev.pointerId) } })
+$('pastille').addEventListener('pointermove', ev => {
+  if (!prise) return
+  bouge ||= Math.hypot(ev.clientX - prise.x, ev.clientY - prise.y) > 5
+  if (bouge) agir('glisser', prise)
+})
+$('pastille').addEventListener('lostpointercapture', () => { prise = null; if (bouge) agir('lacher') })
+$('pastille').addEventListener('click', ev => { if (!bouge || !ev.detail) agir('ouvrir') }) // detail vaut 0 au clavier
 vagues()

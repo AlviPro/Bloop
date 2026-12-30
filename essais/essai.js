@@ -101,6 +101,40 @@ serveur.listen(0, '127.0.0.1', async () => {
       await souris(3)
     }
     o.actions.survol(true); await photo('9-pastille'); ok('la pastille propose la dernière IA', (await texte()).includes('Demander à Muse'), await texte())
+
+    // Déplacement, avec de vrais évènements de souris et un pointeur simulé
+    const e = screen.getPrimaryDisplay().workArea
+    const cadre = () => o.fenetre().getBounds()
+    const pointer = (x, y) => { screen.getCursorScreenPoint = () => ({ x: Math.round(x), y: Math.round(y) }) }
+    const souris = (type, x, y) => w.sendInputEvent({ type, x, y, button: 'left', clickCount: 1, modifiers: type === 'mouseMove' ? ['leftButtonDown'] : [] })
+    const glisser = async (x, y) => { // amène le coin de la pastille en x, y ; le pointeur la tient en 60, 28
+      const c = cadre(); pointer(c.x + 60, c.y + 28); o.actions.survol(true); await pause(200)
+      souris('mouseDown', 60, 28); pointer(x + 60, y + 28); souris('mouseMove', 80, 40); await pause(200)
+    }
+    const lacher = async () => { souris('mouseUp', 60, 28); await pause(300) }
+    const dedans = c => c.x >= e.x && c.y >= e.y && c.x + c.width <= e.x + e.width && c.y + c.height <= e.y + e.height
+    const barreVisible = () => { const c = cadre(); return o.etat.forme === 'languette' ? { x: c.x + (c.width - 92) / 2, y: c.y, width: 92, height: 7 } : c } // sous Windows, sa fenêtre invisible dépasse
+    const enregistree = () => JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).place
+
+    await glisser(e.x + 200, e.y + 300)
+    ok('la pastille suit la souris dans les deux sens', Math.abs(cadre().x - e.x - 200) <= 1 && Math.abs(cadre().y - e.y - 300) <= 1, cadre())
+    o.actions.survol(false); ok('elle ne se replie pas pendant le geste', o.etat.forme === 'pastille')
+    await lacher()
+    ok("glisser n'ouvre pas le panneau", o.etat.forme === 'pastille', o.etat.forme)
+    ok('la place est enregistrée', enregistree().x > 0 && enregistree().x < 0.5 && enregistree().y > 0, enregistree())
+    const tenue = cadre(); o.actions.survol(false); await pause(200)
+    const c = cadre(), milieu = c.x + c.width / 2
+    ok('la barre reste sous la pastille', milieu - 46 >= tenue.x && milieu + 46 <= tenue.x + tenue.width && c.y >= tenue.y && c.y + 7 <= tenue.y + tenue.height, { c, tenue })
+    await photo('11-deplacee')
+    o.actions.survol(true); await pause(200); souris('mouseDown', 60, 28); souris('mouseUp', 60, 28); await pause(300)
+    ok("un simple clic ouvre toujours l'île", o.etat.forme === 'panneau')
+    ok("le panneau tient dans l'écran", dedans(cadre()), cadre())
+    o.actions.fermer(); await pause(200)
+    await glisser(e.x + e.width + 500, e.y + e.height - 60); await lacher()
+    ok("elle s'arrête au bord et s'y colle", enregistree().x === 1 && enregistree().y === 1 && dedans(barreVisible()), { p: enregistree(), c: cadre() })
+    o.actions.ouvrir(); await pause(300); ok('panneau ouvert dans le coin : rien ne dépasse', dedans(cadre()), cadre())
+    await clic('[title=Réglages]'); await photo('12-reglages-place'); await bouton('Remettre en haut')
+    ok('« Remettre en haut » la ramène', enregistree().x === 0.5 && enregistree().y === 0 && !(await texte()).includes('Remettre en haut'), enregistree())
     ok("aucune erreur dans l'interface", !erreurs.length, erreurs)
   } catch (e) { ok('déroulement', false, String(e.stack)) }
   console.log(rates ? `${rates} échec(s)` : 'Tout est bon')

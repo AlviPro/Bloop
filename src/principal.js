@@ -11,10 +11,11 @@ const adresse = cle => ESSAI || IA[cle].url
 const groupe = cle => cle === 'muse' || cle === 'claude' ? cle : 'autres'
 const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
-let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0
+let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false
 const vues = new Map()       // cle -> { vue, pret, panne }
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
-let reglages = { ias: [], dehors: {}, permissions: {} }
+const EN_HAUT = { ecran: null, x: 0.5, y: 0 } // place de la barre : écran, puis proportion de la largeur et de la hauteur libres
+let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT }
 const etat = { forme: 'languette', onglet: 'choix', autre: null, grille: true, annonce: '', annonceDe: 'muse' }
 
 // ---- réglages
@@ -22,9 +23,11 @@ const fichier = () => path.join(app.getPath('userData'), 'reglages.json')
 function lire () {
   try {
     const r = JSON.parse(fs.readFileSync(fichier(), 'utf8'))
-    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: { ...r.dehors }, permissions: { ...r.permissions } }
+    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: { ...r.dehors }, permissions: { ...r.permissions }, place: placeLue(r.place) }
   } catch {} // premier démarrage, ou fichier illisible : on repose la question
 }
+const borner = n => Math.min(1, Math.max(0, n))
+const placeLue = p => Number.isFinite(p?.x) && Number.isFinite(p?.y) ? { ecran: p.ecran ?? null, x: borner(p.x), y: borner(p.y) } : EN_HAUT
 function ecrire () {
   fs.mkdirSync(path.dirname(fichier()), { recursive: true })
   fs.writeFileSync(fichier() + '.tmp', JSON.stringify(reglages, null, 2))
@@ -47,12 +50,17 @@ function mettreAuto (oui) {
 // La barre du haut mesure 92×7 (voir style.css). Windows refuse les fenêtres aussi petites et les agrandit :
 // là-bas, elle est dessinée dans une fenêtre plus grande, invisible et traversée par la souris.
 const BARRE = [92, 7]
+const PASTILLE = [300, 56]
 const FENETRE_BARRE = WINDOWS ? [200, 48] : [92, 8]
 function place (forme) {
-  const e = screen.getPrimaryDisplay().workArea
-  const [l, h] = { languette: FENETRE_BARRE, pastille: [300, 56], panneau: [640, Math.min(824, e.height - 8)] }[forme]
+  const p = reglages.place
+  const e = (screen.getAllDisplays().find(d => d.id === p.ecran) || screen.getPrimaryDisplay()).workArea // écran débranché : le principal
+  const [l, h] = { languette: [BARRE[0], 8], pastille: PASTILLE, panneau: [640, Math.min(824, e.height - 8)] }[forme]
   const largeur = Math.min(l, e.width)
-  return { x: Math.round(e.x + (e.width - largeur) / 2), y: e.y, width: largeur, height: h }
+  // Les mêmes proportions pour les trois formes : aucune ne sort de l'écran, et la pastille recouvre toujours la barre.
+  const r = { x: Math.round(e.x + (e.width - largeur) * p.x), y: Math.round(e.y + (e.height - h) * p.y), width: largeur, height: h }
+  if (forme !== 'languette') return r
+  return { x: r.x - (FENETRE_BARRE[0] - BARRE[0]) / 2, y: r.y, width: FENETRE_BARRE[0], height: FENETRE_BARRE[1] }
 }
 function former (forme) {
   etat.forme = forme
@@ -75,6 +83,7 @@ function guetter () {
   }, 80)
 }
 function suivre (pointeur) {
+  if (glisse) return
   const b = fen.getBounds()
   if (etat.forme === 'languette' && dansCadre(pointeur, b.x + (b.width - BARRE[0]) / 2, b.y, ...BARRE)) actions.survol(true)
   else if (etat.forme === 'pastille' && !etat.annonce && !dansCadre(pointeur, b.x, b.y, b.width, b.height)) actions.survol(false)
@@ -89,6 +98,7 @@ function ouvrir (onglet) {
   if (premier()) onglet = 'choix'
   if (onglet) etat.onglet = onglet
   clearTimeout(minuteurRepli)
+  if (glisse) actions.lacher()
   etat.annonce = ''
   charger()
   former('panneau')
@@ -107,7 +117,7 @@ function annoncer (texte, cle) {
   Object.assign(etat, { annonce: texte, annonceDe: groupe(cle) })
   former('pastille')
   clearTimeout(minuteurAnnonce)
-  minuteurAnnonce = setTimeout(() => { etat.annonce = ''; if (etat.forme === 'pastille') former('languette') }, 6000)
+  minuteurAnnonce = setTimeout(() => { etat.annonce = ''; if (etat.forme === 'pastille' && !glisse) former('languette') }, 6000)
 }
 const premierOnglet = () => groupe(reglages.ias.find(c => c === 'muse') || reglages.ias.find(c => c === 'claude') || 'autres')
 
@@ -227,7 +237,27 @@ function coller () {
 // ---- ce que l'interface peut demander
 const actions = {
   zone (r) { zone = r && { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; disposer() },
-  survol (oui) { if (etat.forme !== 'panneau') former(oui || etat.annonce ? 'pastille' : 'languette') },
+  survol (oui) { if (etat.forme !== 'panneau' && !glisse) former(oui || etat.annonce ? 'pastille' : 'languette') },
+  glisser (prise) { // prise : point de la pastille tenu par la souris
+    if (etat.forme !== 'pastille' || !Number.isFinite(prise?.x) || !Number.isFinite(prise?.y)) return
+    glisse = true
+    const s = screen.getCursorScreenPoint(), d = screen.getDisplayNearestPoint(s), e = d.workArea
+    reglages.place = { ecran: d.id, x: borner((s.x - prise.x - e.x) / Math.max(1, e.width - PASTILLE[0])), y: borner((s.y - prise.y - e.y) / Math.max(1, e.height - PASTILLE[1])) }
+    fen.setBounds(place('pastille'))
+  },
+  lacher () {
+    if (!glisse) return
+    glisse = false
+    // Tout près d'un bord ou du milieu, la barre s'y colle.
+    const e = screen.getDisplayMatching(fen.getBounds()).workArea, p = reglages.place
+    const coller = (n, libre, reperes) => reperes.find(r => Math.abs(n - r) * libre < 16) ?? n
+    reglages.place = { ...p, x: coller(p.x, e.width - PASTILLE[0], [0, 0.5, 1]), y: coller(p.y, e.height - PASTILLE[1], [0, 1]) }
+    ecrire()
+    if (etat.forme !== 'pastille') return
+    const b = place('pastille')
+    former(dansCadre(screen.getCursorScreenPoint(), b.x, b.y, b.width, b.height) ? 'pastille' : repos())
+  },
+  recentrer () { reglages.place = EN_HAUT; ecrire(); former(etat.forme) },
   ouvrir () { ouvrir(etat.annonce ? (premier() || reglages.ias.some(c => groupe(c) === etat.annonceDe) ? etat.annonceDe : null) : null) },
   fermer,
   onglet (nom) {
@@ -271,7 +301,7 @@ function diffuser () {
   if (!fen || fen.isDestroyed()) return
   const cle = courante(), v = vues.get(cle)
   fen.webContents.send('etat', {
-    ...etat, premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), catalogue: CATALOGUE,
+    ...etat, premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
     vue: v ? { cle, pret: v.pret, panne: v.panne, connexion: connexion(v.vue.webContents.getURL()) } : null,
     permission: permission && permission.cle === cle ? permission.texte : ''
   })
