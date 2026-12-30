@@ -65,7 +65,8 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
 - `version-kde/` : l'Ondine d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
 
 Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
-à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.4.1`, ce qui prépare aussi un brouillon de *Release*.
+à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.4.1`, ce qui publie aussi la version dans le dépôt public
+[Ondine-Telechargement](https://github.com/AlviPro/Ondine-Telechargement) et y met les liens à jour.
 Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
 
 ## Origine
