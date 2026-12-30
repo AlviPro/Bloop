@@ -1,5 +1,5 @@
-4cfef1aaf84466a128ac0d3dbb1d47f5452d0a4a508dcf6f2f5527c88726efbc  Ondine-2.1.0-Linux-amd64.deb
-0af1647af276f78f346f58d77cca5e906d44cb3cdad53320a8fc7e790e687d07  Ondine-2.1.0-Linux-x86_64.AppImage
-cdf25ee9d8f0070c3ba46b909aa63b2c640f6046cb111161eb3a1a1b4aecfeda  Ondine-2.1.0-Mac-arm64.dmg
-e7f06c1485f3e73626395fd279e1e862bea13cc66e1327b4b26b516aebcc0426  Ondine-2.1.0-Mac-x64.dmg
-8babf422ca013a0cd5a36f2dab33fee253c6402f0833c2f10ca9b92bd58c3303  Ondine-2.1.0-Windows-Installeur.exe
+3f80ed1b1672af1b30183d683e601e2d30f3862e995cc093219aa839620c5d4b  Ondine-2.2.0-Linux-amd64.deb
+1d7dba0692e115b0aa02a5d169faa6719291a9ec9a4a2cb0516b2886648ee30f  Ondine-2.2.0-Linux-x86_64.AppImage
+64ee0364bd4cefaf3a4ba7456eeaf90f069d3eec4b1aed29b31eb82cc89151c3  Ondine-2.2.0-Mac-arm64.dmg
+d5ccace021aa9e51939a634f9214e4a1fccda198419f31b68e83ba7d5bc464af  Ondine-2.2.0-Mac-x64.dmg
+689ee6949712c92bdd85a26577b7c4e21d076fbc10952cf38b818e1a90bc7e14  Ondine-2.2.0-Windows-Installeur.exe
