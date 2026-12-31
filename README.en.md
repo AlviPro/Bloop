@@ -6,15 +6,15 @@ Your AIs in a small island at the top of your screen, on **Windows, Mac and Linu
 
 ## Download
 
-**Version 2.6.0**: click your system and the download starts right away.
+**Version 2.7.0**: click your system and the download starts right away.
 
 | Your computer | Download | Then |
 |---|---|---|
-| **Windows** 10 or 11 (64-bit) | [**Bloop for Windows**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Windows-Installeur.exe) | Run it. If “Windows protected your PC” appears: *More info › Run anyway*. |
-| **Mac** Apple Silicon (M1 and later) | [**Bloop for Mac M1 and later**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Mac-arm64.dmg) | Drag Bloop to *Applications*. On first launch, allow it in *System Settings › Privacy & Security › Open Anyway*. |
-| **Mac** Intel | [**Bloop for Intel Mac**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Mac-x64.dmg) | Same. |
-| **Linux** Ubuntu, Debian, KDE neon, Mint | [**Bloop .deb**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Linux-amd64.deb) | `sudo apt install ./Bloop-*-Linux-amd64.deb` |
-| **Linux**, others | [**Bloop AppImage**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Linux-x86_64.AppImage) | Make it executable, then run it. |
+| **Windows** 10 or 11 (64-bit) | [**Bloop for Windows**](https://github.com/AlviPro/Bloop/releases/download/v2.7.0/Bloop-2.7.0-Windows-Installeur.exe) | Run it. If “Windows protected your PC” appears: *More info › Run anyway*. |
+| **Mac** Apple Silicon (M1 and later) | [**Bloop for Mac M1 and later**](https://github.com/AlviPro/Bloop/releases/download/v2.7.0/Bloop-2.7.0-Mac-arm64.dmg) | Drag Bloop to *Applications*. On first launch, allow it in *System Settings › Privacy & Security › Open Anyway*. |
+| **Mac** Intel | [**Bloop for Intel Mac**](https://github.com/AlviPro/Bloop/releases/download/v2.7.0/Bloop-2.7.0-Mac-x64.dmg) | Same. |
+| **Linux** Ubuntu, Debian, KDE neon, Mint | [**Bloop .deb**](https://github.com/AlviPro/Bloop/releases/download/v2.7.0/Bloop-2.7.0-Linux-amd64.deb) | `sudo apt install ./Bloop-*-Linux-amd64.deb` |
+| **Linux**, others | [**Bloop AppImage**](https://github.com/AlviPro/Bloop/releases/download/v2.7.0/Bloop-2.7.0-Linux-x86_64.AppImage) | Make it executable, then run it. |
 
 The Windows and macOS warnings appear because the application is not signed with a paid certificate.
 Bloop follows your computer's language, or the one chosen in ⚙.
