@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 """Essais de bout en bout de Bloop, dans un HOME jetable.
-usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|deplacer|site|captures-jour|captures-nuit>
+usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|maj|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -42,6 +42,25 @@ if CAS == 'navigateur':
     env['PATH'] = T + '/bin:' + env['PATH']
 journal = open(f'{SORTIE}/{CAS}.log', 'w')
 def lancer(): return subprocess.Popen([BUILD + '/bloop'], env=env, stdout=journal, stderr=journal, cwd=H)
+if CAS == 'maj':
+    # Bloop installé dans le HOME jetable, et un faux GitHub qui propose une petite version 9.9.9
+    import io, tarfile
+    for n in ('bloop', 'bloop-relais'): os.makedirs(H + '/.local/bin', exist_ok=True); shutil.copy2(f'{BUILD}/{n}', H + '/.local/bin/')
+    BUILD = H + '/.local/bin'; offre = {'version': '9.9.9', 'aide': 0, 'demandes': []}
+    class Depot(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            offre['demandes'].append(self.path); v = offre['version']; cmake = f'cmake_minimum_required(VERSION 3.22)\nproject(bloop VERSION {v} LANGUAGES NONE)\ninstall(PROGRAMS bloop bloop-relais DESTINATION bin)\n'
+            if self.path == '/derniere': c = json.dumps({'tag_name': 'v9.0.0'}).encode()
+            elif self.path == '/cmake': c = cmake.encode()
+            else:
+                b = io.BytesIO(); t = tarfile.open(fileobj=b, mode='w:gz')
+                for n, x in (('version-kde/CMakeLists.txt', cmake), ('version-kde/bloop', f'#!/bin/sh\n[ "$1" = --help ] && exit {offre["aide"]}\necho lancee > {T}/nouvelle\n'), ('version-kde/bloop-relais', '#!/bin/sh\n'), ('README.md', 'non')):
+                    i = tarfile.TarInfo('Bloop-9.0.0/' + n); i.size = len(x.encode()); i.mode = 0o755; t.addfile(i, io.BytesIO(x.encode()))
+                t.close(); c = b.getvalue()
+            self.send_response(200); self.end_headers(); self.wfile.write(c)
+        def log_message(self, *a): pass
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Depot); threading.Thread(target=srv.serve_forever, daemon=True).start()
+    env['BLOOP_MAJ_URL'] = f'http://127.0.0.1:{srv.server_port}'
 app = lancer()
 
 def cmd(c, **k):
@@ -247,6 +266,26 @@ try:
         cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); e = etat(); ok('toujours verticale après redémarrage', (e['l'], e['h']) == (7, 92), e)
         souris('bouger', e['x'] + 3, e['y'] + 3); e = etat(); souris('appuyer', e['x'] + 23, e['y'] + 23); souris('glisser', e['x'] - 20, e['y'] + 23); souris('glisser', 600, 300); souris('relacher', 600, 300); souris('bouger', 5, 5); e = etat()
         ok('éloignée du bord, elle redevient horizontale', (e['l'], e['h']) == (92, 7), e)
+    elif CAS == 'maj':
+        def attendre(*etapes):
+            for _ in range(60):
+                e = etat()
+                if e['maj'] in etapes: return e
+            return e
+        prog = H + '/.local/bin/bloop'; origine = open(prog, 'rb').read()
+        ok('aucune recherche pendant les essais sans clic', offre['demandes'] == [])
+        offre['version'] = etat()['version']; cmd('maj'); e = attendre('ajour', 'erreur'); ok('même version : rien à faire', e['maj'] == 'ajour' and '/archive' not in offre['demandes'], (e, offre['demandes']))
+        offre['version'] = '0.0.1'; cmd('maj'); time.sleep(1); ok('jamais de retour en arrière', attendre('ajour', 'erreur')['maj'] == 'ajour')
+        offre.update(version='9.9.9', aide=3); cmd('maj'); e = attendre('erreur', 'prete')
+        ok("une version qui ne démarre pas n'est pas installée", e['maj'] == 'erreur' and 'ne démarre pas' in e['probleme'] and open(prog, 'rb').read() == origine, e)
+        cmd('ouvrir', page='reglages'); photo('erreur'); cmd('fermer')
+        cmd('majauto', oui=False); offre['aide'] = 0; cmd('maj'); e = attendre('dispo', 'prete'); ok('réglage coupé : on attend un clic', e['maj'] == 'dispo', e)
+        cmd('maj'); e = attendre('prete', 'erreur'); photo('annonce')
+        ok('nouvelle version installée et annoncée', e['maj'] == 'prete' and b'nouvelle' in open(prog, 'rb').read() and os.access(prog, os.X_OK) and 'Bloop 9.9.9 est prête' == e['annonce'], e)
+        ok("l'ancienne est gardée de côté", open(H + '/.local/share/bloop/version-precedente/bloop', 'rb').read() == origine)
+        ok('aucun reste', not [f for f in os.listdir(H + '/.local/bin') if f.endswith('.nouveau')] and not os.path.exists(H + '/.cache/bloop/maj'), os.listdir(H + '/.local/bin'))
+        cmd('ouvrir', page='reglages'); photo('prete'); ok('Bloop continue de tourner en attendant', app.poll() is None)
+        cmd('maj'); app.wait(10); time.sleep(1.5); ok('« Redémarrer » lance la nouvelle version', app.returncode == 0 and os.path.exists(T + '/nouvelle'), app.returncode)
     elif CAS == 'panne':
         cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
         ok('anciens réglages repris', etat()['ias'] == 'muse,claude,chatgpt,duck', etat()['ias'])
@@ -278,7 +317,7 @@ finally:
         try: app.wait(4)
         except subprocess.TimeoutExpired: app.kill()
     shutil.rmtree(T, ignore_errors=True)
-bruit = ('Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
+bruit = ('mise à jour impossible (la nouvelle version ne démarre pas', 'Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
          # propres au mode sans écran
          'kf.windowsystem: Could not find any platform plugin', 'is not a wayland window', 'systemTrayWindowChanged', 'does not support setting window masks')
 texte = [l for l in open(f'{SORTIE}/{CAS}.log').read().splitlines() if l.strip() and ('Ias.js' in l or not any(b in l for b in bruit))]

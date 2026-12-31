@@ -1,6 +1,7 @@
 # Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 cmake_minimum_required(VERSION 3.22)
-project(bloop VERSION 0.1.0 LANGUAGES CXX)
+# Ce numéro déclenche les mises à jour automatiques : l'augmenter à chaque changement de cette version.
+project(bloop VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -23,7 +24,9 @@ qt_add_executable(bloop
   src/Theme.h src/Theme.cpp
   src/Agents.h src/Agents.cpp
   src/Integrations.h src/Integrations.cpp
-  src/Ile.h src/Ile.cpp)
+  src/Ile.h src/Ile.cpp
+  src/Maj.h src/Maj.cpp)
+target_compile_definitions(bloop PRIVATE BLOOP_VERSION="${PROJECT_VERSION}")
 qt_add_resources(bloop icone PREFIX / FILES donnees/bloop.svg)
 qt_add_qml_module(bloop
   URI Bloop

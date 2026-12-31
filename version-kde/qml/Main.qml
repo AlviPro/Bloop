@@ -159,6 +159,7 @@ Window {
         function onDemandeFermeture() { f.fermer() }
         function onDemandeBascule() { f.ouvert ? f.fermer() : f.ouvrir("") }
     }
+    Connections { target: Maj; function onAnnonce(texte) { f.annoncer(texte, "reglages") } }
     Connections { target: Agents; function onSessionFinie(agent, projet) { f.annoncer(agent + " a terminé · " + projet, "claude") } }
 
     // Ombre évidée sous l'île, pour ne pas griser le verre translucide.

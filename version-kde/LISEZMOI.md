@@ -27,13 +27,17 @@ Les onglets affichent les vrais sites https://muse.ai (Meta) et https://claude.a
 écris part chez eux, comme dans un navigateur. Il en va de même pour chaque IA ajoutée, avec ses propres règles. Bloop ne lit ni n'enregistre ton mot de passe ; les cookies de session sont gardés dans
 `~/.local/share/bloop`. Micro, caméra et notifications demandent ton accord. Les liens vers d'autres sites
 s'ouvrent dans ton navigateur.
+Bloop interroge aussi GitHub, au démarrage puis toutes les six heures, pour ses mises à jour : la nouvelle version est
+téléchargée, compilée en arrière-plan, essayée, puis installée pour le prochain démarrage. Il faut donc garder les paquets
+de compilation. L'ancienne reste dans `~/.local/share/bloop/version-precedente`. ⚙ › *Mises à jour automatiques* coupe cette recherche.
+
 Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/Bloop`.
 
 ## Développer
 
     cmake --build build && python3 tests/essai.py build /tmp/essais relais
 
-Cas : `relais`, `config`, `web`, `navigateur`, `autres`, `options`, `panne`, `deplacer`, `site` (en ligne), `captures-jour`, `captures-nuit`.
+Cas : `relais`, `config`, `web`, `navigateur`, `autres`, `options`, `panne`, `deplacer`, `maj`, `site` (en ligne), `captures-jour`, `captures-nuit`.
 Hors écran, la page web apparaît blanche dans les captures : c'est une limite du mode de test.
 
 ## Origine

@@ -3,6 +3,7 @@
 #include "Commun.h"
 #include "Ile.h"
 #include "Integrations.h"
+#include "Maj.h"
 #include "Theme.h"
 #include <QAction>
 #include <QApplication>
@@ -63,7 +64,7 @@ int main(int argc, char **argv)
     QApplication app(argc, argv);
     app.setApplicationName("bloop");
     app.setApplicationDisplayName("Bloop");
-    app.setApplicationVersion("0.1.0");
+    app.setApplicationVersion(BLOOP_VERSION);
     app.setDesktopFileName("bloop");
     app.setQuitOnLastWindowClosed(false);
     app.setWindowIcon(QIcon(":/donnees/bloop.svg"));
@@ -91,6 +92,7 @@ int main(int argc, char **argv)
     Ile ile;
     ile.reprendreOndine();
     Ile::effacerSessions();
+    Maj maj;
     QString erreur;
     if (!agents.ecouter(&erreur))
         qWarning("Bloop : suivi des agents indisponible (%s)", qPrintable(erreur));
@@ -105,6 +107,7 @@ int main(int argc, char **argv)
     c->setContextProperty("Agents", &agents);
     c->setContextProperty("Integrations", &integrations);
     c->setContextProperty("Ile", &ile);
+    c->setContextProperty("Maj", &maj);
     moteur.loadFromModule("Bloop", "Main");
     if (moteur.rootObjects().isEmpty())
         return 1;
@@ -131,6 +134,10 @@ int main(int argc, char **argv)
                 ile.setDehors(o["site"].toString(), o["oui"].toBool());
             else if (q == "autre")
                 emit ile.essaiAutre(o["cle"].toString());
+            else if (q == "maj")
+                maj.agir();
+            else if (q == "majauto")
+                maj.setAutomatique(o["oui"].toBool());
             else if (q == "valider")
                 emit ile.essaiValider();
             else if (q == "retirer")
@@ -157,7 +164,7 @@ int main(int argc, char **argv)
                 const QPointF m = c ? c->mapToScene(QPointF(c->width() / 2, c->height() / 2)) : QPointF(-1, -1);
                 ile.ecrireEssai(o["sortie"].toString(), QJsonDocument(QJsonObject{{"x", i->x()}, {"y", i->y()}, {"l", i->width()}, {"h", i->height()},
                     {"forme", fenetre->property("forme").toString()}, {"onglet", fenetre->property("onglet").toString()}, {"ias", ile.ias().join(',')},
-                    {"cx", m.x()}, {"cy", m.y()}, {"ch", c ? c->height() : 0}, {"texte", c ? c->property("text").toString() : QString()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
+                    {"cx", m.x()}, {"cy", m.y()}, {"maj", maj.property("etape").toString()}, {"probleme", maj.property("probleme").toString()}, {"version", maj.version()}, {"annonce", fenetre->property("annonce").toString()}, {"ch", c ? c->height() : 0}, {"texte", c ? c->property("text").toString() : QString()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
             } else if (q == "suivi")
                 integrations.basculer(o["agent"].toString(), o["oui"].toBool());
         }

@@ -51,6 +51,30 @@ ScrollView {
             actif: Ile.demarrageAuto
             onClicked: Ile.demarrageAuto = !actif
         }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: Maj.possible
+            spacing: 6
+            Interrupteur {
+                Layout.fillWidth: true
+                titre: "Mises à jour automatiques"
+                detail: "Bloop " + Maj.version + " · " + ({
+                    cherche: "Recherche…", ajour: "Tu as la dernière version.", dispo: "La version " + Maj.nouvelle + " est disponible.",
+                    prepare: "La version " + Maj.nouvelle + " se prépare en arrière-plan. Cela prend quelques minutes.",
+                    prete: "La version " + Maj.nouvelle + " est installée. Elle servira au prochain démarrage de Bloop.",
+                    erreur: "Mise à jour impossible : " + Maj.probleme + "."
+                }[Maj.etape] ?? "Préparées en arrière-plan, à partir de GitHub.")
+                actif: Maj.automatique
+                onClicked: Maj.automatique = !actif
+            }
+            Bouton {
+                text: ({ dispo: "Installer", prete: "Redémarrer", erreur: "Réessayer" })[Maj.etape] ?? "Vérifier"
+                enabled: Maj.etape !== "cherche" && Maj.etape !== "prepare"
+                encre: Theme.accent
+                aide: Maj.etape === "prete" ? "Redémarrer Bloop avec la nouvelle version" : ""
+                onClicked: Maj.agir()
+            }
+        }
         Text {
             Layout.fillWidth: true; Layout.margins: 6
             visible: Integrations.message.length > 0
