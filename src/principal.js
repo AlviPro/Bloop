@@ -384,6 +384,7 @@ function menuPlateau () {
 
 // ---- mises à jour
 function preparerMaj (mode, outil, lireDerniere) {
+  maj?.arreter()
   maj = majs.creer({
     mode, outil, lireDerniere, version: app.getVersion(), ouvrirPage: dehors, auto: () => reglages.maj, permis: () => !premier(),
     change: () => { menuPlateau(); diffuser() }, annoncer: t => annoncer(t, 'reglages')
@@ -452,6 +453,7 @@ else {
   app.on('second-instance', () => { if (fen) ouvrir() })
   app.on('activate', () => { if (fen) ouvrir() })
   app.on('window-all-closed', () => app.quit())
+  app.on('quit', () => maj?.arreter())
   if (process.platform === 'darwin') app.dock?.hide()
   app.whenReady().then(demarrer)
 }

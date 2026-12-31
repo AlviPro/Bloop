@@ -25,6 +25,7 @@ jobs:
       - run: npm ci
       - run: ${{ matrix.ecran }} npm test -- ${{ matrix.essai }}
         shell: bash
+        timeout-minutes: 4
       # Retire les pointeurs Git LFS, pour ne garder que ce qui est fabriqué ici.
       - run: rm -f installeurs/Ondine-* installeurs/Bloop-* installeurs/SHA256SUMS.txt
         shell: bash

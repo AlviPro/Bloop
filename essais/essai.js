@@ -254,7 +254,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     ok('.deb : pas de mot de passe demandé à la fermeture', faux.autoDownload && !faux.autoInstallOnAppQuit)
     m = o.preparerMaj('page', null, async () => 'v99.0.0'); await m.chercher(); await pause(200)
     ok('Mac : la nouvelle version est signalée', (await ligne()).includes('La version 99.0.0 est disponible'), await ligne()); await photo('16-maj-mac')
-    m = o.preparerMaj('page', null, async () => { throw new Error('essai : hors ligne') }); await m.chercher(); ok('hors ligne : pas de plantage', m.etat.etape === 'erreur')
+    m = o.preparerMaj('page', null, async () => { throw new Error('essai : hors ligne') }); m.surveiller(3600000); await m.chercher(); ok('hors ligne : pas de plantage', m.etat.etape === 'erreur')
     ok("aucune erreur dans l'interface", !erreurs.length, erreurs)
   } catch (e) { ok('déroulement', false, String(e.stack)) }
   console.log(rates ? `${rates} échec(s)` : 'Tout est bon')

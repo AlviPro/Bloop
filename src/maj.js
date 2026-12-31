@@ -18,7 +18,7 @@ function plusRecente (a, b) { // a est-elle après b ?
 // outil : electron-updater, ou null pour le mode 'page'. lireDerniere : renvoie le numéro de la dernière version publiée.
 function creer ({ mode, version, outil, lireDerniere, ouvrirPage, auto, permis, change, annoncer }) {
   const etat = { mode, version, etape: '', nouvelle: '', part: 0 } // etape : '', 'cherche', 'ajour', 'dispo', 'telecharge', 'prete' ou 'erreur'
-  let annoncee = ''
+  let annoncee = '', depart, reprise
   const passer = (etape, plus = {}) => {
     Object.assign(etat, { etape }, plus)
     if ((etape === 'prete' || etape === 'dispo') && annoncee !== etat.nouvelle) {
@@ -59,9 +59,10 @@ function creer ({ mode, version, outil, lireDerniere, ouvrirPage, auto, permis, 
     },
     surveiller (delai = 30000) { // aucun contact avant le premier choix des IA, ni si les mises à jour automatiques sont coupées
       const passage = () => { if (auto() && permis()) chercher() }
-      setTimeout(passage, delai)
-      setInterval(passage, TOUTES_LES)
-    }
+      depart = setTimeout(passage, delai)
+      reprise = setInterval(passage, TOUTES_LES)
+    },
+    arreter () { clearTimeout(depart); clearInterval(reprise) } // un minuteur encore actif empêche de se fermer sous Windows et Mac
   }
 }
 module.exports = { creer, plusRecente, DERNIERE }
