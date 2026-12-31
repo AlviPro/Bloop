@@ -157,7 +157,7 @@ int main(int argc, char **argv)
                 const QPointF m = c ? c->mapToScene(QPointF(c->width() / 2, c->height() / 2)) : QPointF(-1, -1);
                 ile.ecrireEssai(o["sortie"].toString(), QJsonDocument(QJsonObject{{"x", i->x()}, {"y", i->y()}, {"l", i->width()}, {"h", i->height()},
                     {"forme", fenetre->property("forme").toString()}, {"onglet", fenetre->property("onglet").toString()}, {"ias", ile.ias().join(',')},
-                    {"cx", m.x()}, {"cy", m.y()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
+                    {"cx", m.x()}, {"cy", m.y()}, {"ch", c ? c->height() : 0}, {"texte", c ? c->property("text").toString() : QString()}, {"L", fenetre->width()}, {"H", fenetre->height()}}).toJson());
             } else if (q == "suivi")
                 integrations.basculer(o["agent"].toString(), o["oui"].toBool());
         }

@@ -281,12 +281,18 @@ Window {
                 id: cadreTexte
                 Layout.fillWidth: true; Layout.fillHeight: true
             Text {
-                anchors.centerIn: parent
-                width: f.vertical ? cadreTexte.height : cadreTexte.width
-                rotation: f.vertical ? 90 : 0
-                textFormat: Text.PlainText; elide: Text.ElideRight
+                objectName: "texte-pastille"
+                // À la verticale, un nom court s'écrit en lettres empilées ; une annonce, trop longue, reste couchée.
+                readonly property bool empile: f.vertical && !depot.containsDrag && !f.annonce && Agents.actifs === 0
+                x: (parent.width - width) / 2
+                y: empile ? 0 : (parent.height - height) / 2
+                width: f.vertical && !empile ? cadreTexte.height : cadreTexte.width
+                rotation: f.vertical && !empile ? 90 : 0
+                horizontalAlignment: empile ? Text.AlignHCenter : Text.AlignLeft
+                textFormat: Text.PlainText; elide: empile ? Text.ElideNone : Text.ElideRight
                 color: Theme.texte; font.weight: Font.Medium
-                text: depot.containsDrag ? "Ouverture…"
+                text: empile ? Array.from(f.ia ? f.ia.nom : "Bloop").join("\n")
+                    : depot.containsDrag ? "Ouverture…"
                     : f.annonce ? f.annonce
                     : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Bloop"
             }

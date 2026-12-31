@@ -43,6 +43,7 @@ button:disabled { opacity: .45; cursor: default; }
 .pastille.gauche #ile { inset: 3px 4px 3px 6px; } .pastille.droite #ile { inset: 3px 6px 3px 4px; }
 .pastille.gauche #pastille, .pastille.droite #pastille { flex-direction: column; height: 100%; padding: 10px 0 18px; }
 .gauche #pastille span, .droite #pastille span { writing-mode: vertical-rl; min-height: 0; }
+#pastille .empile { text-orientation: upright; }
 #pastille span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .panneau #panneau { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; padding: 12px 15px 15px; }
 #barre { display: flex; align-items: center; gap: 4px; min-height: 42px; }

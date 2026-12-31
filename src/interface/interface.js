@@ -200,7 +200,9 @@ function recevoir (n) {
   if (n.forme !== 'panneau') { menuDe = null; confirme = classement = false }
   if (n.forme === 'pastille') {
     const de = n.annonce ? n.annonceDe : n.onglet, nom = ia(n.onglet)?.nom
-    $('pastille').replaceChildren(goutte(couleurDe(de), 32), h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Bloop')))
+    $('pastille').replaceChildren(goutte(couleurDe(de), 32), n.cote && !n.annonce
+      ? h('span', { classe: 'empile' }, nom || 'Bloop') // à la verticale : un nom court, en lettres empilées
+      : h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Bloop')))
   }
   if (n.forme !== 'panneau') return agir('zone', null)
   const defile = $('page').querySelector('.grille, .reglages')?.scrollTop ?? 0
