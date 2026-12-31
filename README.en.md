@@ -17,7 +17,7 @@ Your AIs in a small island at the top of your screen, on **Windows, Mac and Linu
 | **Linux**, others | [**Bloop AppImage**](https://github.com/AlviPro/Bloop/releases/download/v2.6.0/Bloop-2.6.0-Linux-x86_64.AppImage) | Make it executable, then run it. |
 
 The Windows and macOS warnings appear because the application is not signed with a paid certificate.
-The English interface comes with the versions after 2.6.0; Bloop follows your computer's language, or the one chosen in ⚙.
+Bloop follows your computer's language, or the one chosen in ⚙.
 
 ## Use
 
