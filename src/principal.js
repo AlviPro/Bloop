@@ -1,4 +1,4 @@
-// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
 const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, ipcMain, nativeImage, screen, session, shell } = require('electron')
 const fs = require('fs')

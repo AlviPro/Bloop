@@ -1,11 +1,11 @@
 {
   "name": "ondine-bureau",
   "productName": "Bloop",
-  "version": "2.4.1",
+  "version": "2.5.0",
   "description": "Tes IA dans une petite île en haut de l'écran",
   "license": "MIT",
   "author": "AlviPro (https://github.com/AlviPro)",
-  "homepage": "https://github.com/AlviPro/Ondine",
+  "homepage": "https://github.com/AlviPro/Bloop",
   "private": true,
   "main": "src/principal.js",
   "scripts": {

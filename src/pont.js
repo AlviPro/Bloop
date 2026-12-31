@@ -1,4 +1,4 @@
-// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
 // Seul lien entre l'interface de l'île et le programme. Les sites des IA n'y ont pas accès.
 const { contextBridge, ipcRenderer } = require('electron')

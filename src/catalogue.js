@@ -1,4 +1,4 @@
-// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
 // Les IA proposées. « domaines » : seuls sites autorisés à s'afficher dans l'île (avec les comptes ci-dessous).
 // « couleur » : celle de sa goutte et de son onglet, prise dans la palette de interface.js ; une couleur différente par IA.
