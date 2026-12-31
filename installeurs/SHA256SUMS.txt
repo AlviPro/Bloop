@@ -1,5 +1,5 @@
-72787334a18da524f1840f303f6cc8f9c8667364ebd2ad67ede1e832d39d1a7b  Ondine-2.4.1-Linux-amd64.deb
-17ebc00af1016592c6620ee1072662f5e805bbe6ab33a51fb23cb9365d2d4ced  Ondine-2.4.1-Linux-x86_64.AppImage
-e8e6d4163c0cc033dccf146417775780a591b18f5fb159f876960f29a7a14b10  Ondine-2.4.1-Mac-arm64.dmg
-20c191e7e2556e663bb7e881cef5062ee26dbf19bb5f60101d2c375910ac55c8  Ondine-2.4.1-Mac-x64.dmg
-35a8cc8fc7f7e4968501d4481a4f6737ceffff7cd724f1e8bbec4679e7cc68b7  Ondine-2.4.1-Windows-Installeur.exe
+28078dd41c6d7b27da0ed8832ffc36e1c2c2bf63c938507ea2e78dfd005777bb  Bloop-2.5.0-Linux-amd64.deb
+8cf4b5c22f64ad36f1a51ea6558da2a271d013e50051ac86af582f51fe15b443  Bloop-2.5.0-Linux-x86_64.AppImage
+315181eba280fdeb64558843cb25222c69fe8c7ef7a3620dbfaea2dff5eafd23  Bloop-2.5.0-Mac-arm64.dmg
+f803f51d00c6011ee20f23a6c93b7c861c4528125a260ddae7f071eaf4f5ef5d  Bloop-2.5.0-Mac-x64.dmg
+c33bca44ab40d81b1033c3fd6e21ebb857bf27f04bd00e01ae1d8da123718c9f  Bloop-2.5.0-Windows-Installeur.exe
