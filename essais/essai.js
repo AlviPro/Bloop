@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 'use strict'
 // Essais de bout en bout, avec un profil jetable et une page locale à la place des sites.
 //   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless)
@@ -6,7 +6,7 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path')
 const { app, screen } = require('electron')
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'ondine-essai-'))
-app.setPath('appData', T); app.setPath('userData', path.join(T, 'Ondine'))
+app.setPath('appData', T); app.setPath('userData', path.join(T, 'Bloop'))
 const CAP = process.env.ONDINE_CAPTURES
 const pause = ms => new Promise(ok => setTimeout(ok, ms))
 let rates = 0
@@ -43,7 +43,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     await photo('2-choix')
     await clic('#valider'); await pret('claude')
     ok('seuls les onglets choisis apparaissent', await onglets() === 'claude,chatgpt,mistral,autres')
-    ok('le choix est enregistré', JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral')
+    ok('le choix est enregistré', JSON.parse(fs.readFileSync(path.join(T, 'Bloop', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral')
     ok("le site s'affiche dans l'île", await site('claude', 'document.title') === 'Local')
     const b = o.vues.get('claude').vue.getBounds(), f = o.fenetre().getBounds()
     ok('le site est bien placé', b.x === 26 && b.width === 588 && b.y > 60 && b.y + b.height <= f.height - 14, b)
@@ -66,7 +66,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     await photo('3-galerie-choix')
     await clic('#valider'); await pret('perplexity')
     ok("l'IA validée a son onglet, ouvert et à la suite", await onglets() === 'claude,chatgpt,mistral,perplexity,autres' && o.etat.onglet === 'perplexity', await onglets())
-    ok("l'ajout est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral,perplexity')
+    ok("l'ajout est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Bloop', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral,perplexity')
     const { CATALOGUE } = require('../src/catalogue')
     ok('chaque IA a sa couleur, présente dans la palette', new Set(CATALOGUE.map(i => i.couleur)).size === 16 && await ui(`${JSON.stringify(CATALOGUE.map(i => i.couleur))}.every(c => TEINTES[c] && c !== 'verte')`))
     ok('la goutte de ChatGPT est grise', CATALOGUE.find(i => i.cle === 'chatgpt').couleur === 'grise')
@@ -106,7 +106,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     geste('mouseDown', de); await pause(550); await mener(de, { x: vers.x - 30, y: vers.y }); await photo('14-glisse'); geste('mouseUp', { x: vers.x - 30, y: vers.y }); await pause(300)
     ok("clic long puis glisser : l'onglet change de place", ias() === 'mistral,claude,chatgpt' && await onglets() === 'mistral,claude,chatgpt,autres', [ias(), await onglets()])
     ok("le geste ne change pas d'onglet", o.etat.onglet === 'chatgpt' && await ui("!document.querySelector('.classement')"))
-    ok("l'ordre est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).ias.join() === 'mistral,claude,chatgpt')
+    ok("l'ordre est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Bloop', 'reglages.json'))).ias.join() === 'mistral,claude,chatgpt')
     await droit('mistral'); await bouton('Reclasser'); await photo('14-reclasser')
     de = await centre('[data-onglet=mistral]'); vers = await centre('[data-onglet=chatgpt]')
     geste('mouseDown', de); await mener(de, { x: vers.x + 30, y: vers.y }); geste('mouseUp', { x: vers.x + 30, y: vers.y }); await pause(300)
@@ -146,6 +146,12 @@ serveur.listen(0, '127.0.0.1', async () => {
       ok('lancement au démarrage : activé puis retiré', cree && !fs.existsSync(d))
     }
 
+    // Ancien nom : le dossier d'Ondine reste utilisé tant qu'il n'y en a pas de nouveau
+    const R = path.join(T, 'renommage'), dossier = () => path.basename(o.dossierDonnees(R))
+    const remplir = d => { fs.mkdirSync(path.join(R, d), { recursive: true }); fs.writeFileSync(path.join(R, d, 'reglages.json'), '{}') }
+    const vus = [dossier()]; remplir('Ondine'); vus.push(dossier()); remplir('Bloop'); vus.push(dossier())
+    ok("les réglages d'Ondine sont repris", vus.join() === 'Bloop,Ondine,Bloop', vus)
+
     // Panne, puis fermeture
     serveur.closeAllConnections(); await new Promise(r => serveur.close(r))
     o.actions.recharger(); await attendre(() => o.vues.get('muse')?.panne); await pause(200)
@@ -177,7 +183,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     const lacher = async () => { souris('mouseUp', 60, 28); await pause(300) }
     const dedans = c => c.x >= e.x && c.y >= e.y && c.x + c.width <= e.x + e.width && c.y + c.height <= e.y + e.height
     const barreVisible = () => { const c = cadre(); const v = o.reglages().place.x; if (o.etat.forme === 'languette' && (v === 0 || v === 1)) return { x: v ? c.x + c.width - 7 : c.x, y: c.y + (c.height - 92) / 2, width: 7, height: 92 }; return o.etat.forme === 'languette' ? { x: c.x + (c.width - 92) / 2, y: c.y, width: 92, height: 7 } : c } // sous Windows, sa fenêtre invisible dépasse
-    const enregistree = () => JSON.parse(fs.readFileSync(path.join(T, 'Ondine', 'reglages.json'))).place
+    const enregistree = () => JSON.parse(fs.readFileSync(path.join(T, 'Bloop', 'reglages.json'))).place
 
     await glisser(e.x + 200, e.y + 300)
     ok('la pastille suit la souris dans les deux sens', Math.abs(cadre().x - e.x - 200) <= 1 && Math.abs(cadre().y - e.y - 300) <= 1, cadre())

@@ -1,6 +1,6 @@
 {
   "name": "ondine-bureau",
-  "productName": "Ondine",
+  "productName": "Bloop",
   "version": "2.4.1",
   "description": "Tes IA dans une petite île en haut de l'écran",
   "license": "MIT",
@@ -55,7 +55,7 @@
         "fr_FR",
         "en_US"
       ],
-      "artifactName": "Ondine-${version}-Windows-Installeur.${ext}"
+      "artifactName": "Bloop-${version}-Windows-Installeur.${ext}"
     },
     "mac": {
       "target": [
@@ -71,7 +71,7 @@
       "category": "public.app-category.productivity",
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "Ondine-${version}-Mac-${arch}.${ext}",
+      "artifactName": "Bloop-${version}-Mac-${arch}.${ext}",
       "extendInfo": {
         "LSUIElement": true,
         "NSMicrophoneUsageDescription": "Pour parler à une IA, si tu l'autorises.",
@@ -96,7 +96,7 @@
       "icon": "ressources/icone.png",
       "category": "Utility",
       "maintainer": "AlviPro <121151506+AlviPro@users.noreply.github.com>",
-      "artifactName": "Ondine-${version}-Linux-${arch}.${ext}",
+      "artifactName": "Bloop-${version}-Linux-${arch}.${ext}",
       "executableArgs": [
         "--ozone-platform=x11"
       ]

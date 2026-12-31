@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 'use strict'
 const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, ipcMain, nativeImage, screen, session, shell } = require('electron')
 const fs = require('fs')
@@ -21,6 +21,13 @@ let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT }
 const etat = { forme: 'languette', onglet: 'choix', annonce: '', annonceDe: null } // onglet : une IA, 'autres' (en ajouter une), 'reglages' ou 'choix'
 
 // ---- réglages
+// L'application s'appelait Ondine jusqu'à la 2.4.1 : qui l'utilisait déjà garde son dossier, donc ses réglages et ses connexions.
+function dossierDonnees (racine) {
+  const ancien = path.join(racine, 'Ondine'), nouveau = path.join(racine, 'Bloop')
+  const utilise = d => fs.existsSync(path.join(d, 'reglages.json'))
+  return utilise(ancien) && !utilise(nouveau) ? ancien : nouveau
+}
+if (app.isPackaged) app.setPath('userData', dossierDonnees(app.getPath('appData')))
 const fichier = () => path.join(app.getPath('userData'), 'reglages.json')
 function lire () {
   try {
@@ -50,7 +57,7 @@ function mettreAuto (oui) {
   if (!oui) return fs.rmSync(autoLinux(), { force: true })
   const exe = (process.env.APPIMAGE || process.execPath).replace(/(["`$\\])/g, '\\\\$1').replace(/%/g, '%%')
   fs.mkdirSync(path.dirname(autoLinux()), { recursive: true })
-  fs.writeFileSync(autoLinux(), `[Desktop Entry]\nType=Application\nName=Ondine\nExec="${exe}" --ozone-platform=x11\nX-GNOME-Autostart-enabled=true\n`)
+  fs.writeFileSync(autoLinux(), `[Desktop Entry]\nType=Application\nName=Bloop\nExec="${exe}" --ozone-platform=x11\nX-GNOME-Autostart-enabled=true\n`)
 }
 
 // ---- fenêtre
@@ -367,16 +374,17 @@ function diffuser () {
 
 function menuPlateau () {
   const o = reglages.ias.map(c => ({ label: IA[c].nom, click: () => ouvrir(c) }))
-  plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Ondine', click: () => ouvrir() }, ...o,
+  plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Bloop', click: () => ouvrir() }, ...o,
     { label: 'Réglages', click: () => ouvrir('reglages') }, { type: 'separator' }, { label: 'Quitter', click: () => app.quit() }]))
 }
 function demarrer () {
   lire()
+  if (app.isPackaged && process.platform === 'linux' && auto()) mettreAuto(true) // le programme a pu changer de place, par exemple avec son nom
   if (!premier()) etat.onglet = premierOnglet()
   // Le menu n'est visible que sur Mac, où copier et coller en dépendent.
   Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null)
   fen = new BrowserWindow({
-    ...place('languette'), title: 'Ondine', icon: image('icone.png'), show: false, frame: false, transparent: true, hasShadow: false,
+    ...place('languette'), title: 'Bloop', icon: image('icone.png'), show: false, frame: false, transparent: true, hasShadow: false,
     resizable: false, maximizable: false, minimizable: false, fullscreenable: false, skipTaskbar: true, alwaysOnTop: true,
     ...(process.platform === 'win32' ? { thickFrame: false, roundedCorners: false } : {}), // ni bordure ni arrondi ajoutés par Windows
     webPreferences: { preload: path.join(__dirname, 'pont.js'), sandbox: true, contextIsolation: true, nodeIntegration: false }
@@ -397,7 +405,7 @@ function demarrer () {
   fen.webContents.once('did-finish-load', () => { if (premier()) ouvrir('choix'); else { former('languette'); fen.showInactive() } })
   try {
     plateau = new Tray(nativeImage.createFromPath(image('plateau.png')))
-    plateau.setToolTip('Ondine')
+    plateau.setToolTip('Bloop')
     plateau.on('click', () => { if (process.platform !== 'darwin') basculer() })
     menuPlateau()
   } catch (e) { console.warn('Icône de la barre système indisponible :', e.message) }
@@ -417,4 +425,4 @@ else {
   if (process.platform === 'darwin') app.dock?.hide()
   app.whenReady().then(demarrer)
 }
-module.exports = { actions, etat, vues, reglages: () => reglages, permission: () => permission, fenetre: () => fen } // pour essais/essai.js
+module.exports = { dossierDonnees, actions, etat, vues, reglages: () => reglages, permission: () => permission, fenetre: () => fen } // pour essais/essai.js

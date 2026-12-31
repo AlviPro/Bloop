@@ -1,4 +1,4 @@
-# Ondine
+# Bloop
 
 Tes IA dans une petite île en haut de l'écran, sur **Windows, Mac et Linux**.
 
@@ -6,15 +6,17 @@ Créé par [AlviPro](https://github.com/AlviPro).
 
 ## Télécharger
 
+Bloop s'appelait **Ondine** : jusqu'à la version 2.4.1, les fichiers et l'application installée portent encore l'ancien nom.
+
 **Version 2.4.1** : clique sur ton système, le téléchargement démarre tout de suite.
 
 | Ton ordinateur | Télécharger | Ensuite |
 |---|---|---|
-| **Windows** 10 ou 11 (64 bits) | [**Ondine pour Windows**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Windows-Installeur.exe) | Lance-le. Si « Windows a protégé votre ordinateur » s'affiche : *Informations complémentaires › Exécuter quand même*. |
-| **Mac** Apple Silicon (M1 et après) | [**Ondine pour Mac M1 et après**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Mac-arm64.dmg) | Glisse Ondine dans *Applications*. Au premier lancement, autorise-la dans *Réglages Système › Confidentialité et sécurité › Ouvrir quand même*. |
-| **Mac** Intel | [**Ondine pour Mac Intel**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Mac-x64.dmg) | Idem. |
-| **Linux** Ubuntu, Debian, KDE neon, Mint | [**Ondine en .deb**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Linux-amd64.deb) | `sudo apt install ./Ondine-*-Linux-amd64.deb` |
-| **Linux**, les autres | [**Ondine en AppImage**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Linux-x86_64.AppImage) | Rends-le exécutable, puis lance-le. |
+| **Windows** 10 ou 11 (64 bits) | [**Bloop pour Windows**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Windows-Installeur.exe) | Lance-le. Si « Windows a protégé votre ordinateur » s'affiche : *Informations complémentaires › Exécuter quand même*. |
+| **Mac** Apple Silicon (M1 et après) | [**Bloop pour Mac M1 et après**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Mac-arm64.dmg) | Glisse Bloop dans *Applications*. Au premier lancement, autorise-la dans *Réglages Système › Confidentialité et sécurité › Ouvrir quand même*. |
+| **Mac** Intel | [**Bloop pour Mac Intel**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Mac-x64.dmg) | Idem. |
+| **Linux** Ubuntu, Debian, KDE neon, Mint | [**Bloop en .deb**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Linux-amd64.deb) | `sudo apt install ./Ondine-*-Linux-amd64.deb` |
+| **Linux**, les autres | [**Bloop en AppImage**](https://github.com/AlviPro/Ondine/releases/download/v2.4.1/Ondine-2.4.1-Linux-x86_64.AppImage) | Rends-le exécutable, puis lance-le. |
 
 Chaque fichier pèse environ 100 à 125 Mo. **« Cette application ne peut pas s'exécuter sur votre PC » ?** Le fichier est sans doute incomplet :
 supprime-le et reprends-le avec le lien ci-dessus. Le bouton *Code › Download ZIP* donne le code source, pas l'application.
@@ -24,7 +26,7 @@ Les anciennes versions sont dans les [Releases](https://github.com/AlviPro/Ondin
 
 <img src="ressources/apercu.png" width="420" alt="Premier démarrage : choix des IA que l'on utilise">
 
-Au premier démarrage, Ondine demande **quelles IA tu utilises** et n'affiche que celles-là.
+Au premier démarrage, Bloop demande **quelles IA tu utilises** et n'affiche que celles-là.
 Chacune a son onglet et sa goutte de couleur : bleue pour Muse, orange pour Claude, grise pour ChatGPT…
 
 ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta AI, Mistral, Muse, Perplexity, Poe, Qwen, Z.ai.
@@ -32,7 +34,7 @@ ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta A
 ## Utiliser
 
 - **Ouvrir** : passe la souris sur la languette en haut de l'écran, puis clique. L'icône de la barre système fonctionne aussi.
-- **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Ondine retient sa place ; ⚙ › *Remettre en haut* la ramène.
+- **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Bloop retient sa place ; ⚙ › *Remettre en haut* la ramène.
   Contre le bord gauche ou droit de l'écran, la barre et la pastille passent toutes seules à la verticale.
 - **Fermer** : Échap, ou un clic ailleurs.
 - **Ajouter une IA** : onglet *Autres IA*, touche une goutte, puis *Valider*. Un nouvel onglet apparaît, à sa couleur.
@@ -44,9 +46,10 @@ ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta A
 
 ## Vie privée
 
-Ondine affiche les vrais sites des IA : ce que tu y écris part chez elles, selon leurs règles. Elle n'envoie rien ailleurs,
+Bloop affiche les vrais sites des IA : ce que tu y écris part chez elles, selon leurs règles. Elle n'envoie rien ailleurs,
 ne lit pas tes mots de passe et ne contacte aucun site avant ton choix. Réglages et connexions restent sur ton ordinateur :
-`%APPDATA%\Ondine` (Windows), `~/Library/Application Support/Ondine` (Mac), `~/.config/Ondine` (Linux).
+`%APPDATA%\Bloop` (Windows), `~/Library/Application Support/Bloop` (Mac), `~/.config/Bloop` (Linux),
+ou le dossier `Ondine` au même endroit si tu utilisais déjà l'application sous ce nom.
 Micro, caméra, position et notifications demandent ton accord.
 
 ## Développer
@@ -62,7 +65,7 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
 - `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre, avec une couleur de la palette (`TEINTES`, dans `interface.js`)
 - `src/interface/` : ce qui est dessiné dans l'île
 - `essais/essai.js` : essais de bout en bout, avec un profil jetable
-- `version-kde/` : l'Ondine d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
+- `version-kde/` : la version d'origine, native et toujours appelée Ondine (C++/QML), réservée à KDE Plasma 6 sous Wayland
 
 Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
 à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.4.1`, ce qui publie aussi la version
@@ -72,6 +75,6 @@ Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
 ## Origine
 
 Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code est écrit à neuf ; le nom, le personnage,
-l'icône et les sons de Coucou ne sont pas utilisés. Ondine n'est affiliée à aucune des IA citées ; leurs noms appartiennent à leurs propriétaires.
+l'icône et les sons de Coucou ne sont pas utilisés. Bloop n'est affiliée à aucune des IA citées ; leurs noms appartiennent à leurs propriétaires.
 
 © 2026 [AlviPro](https://github.com/AlviPro) — licence [MIT](LICENSE).

@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
 'use strict'
 const $ = id => document.getElementById(id)
 const agir = window.ondine.agir
@@ -120,7 +120,7 @@ function pageReglages () {
   return [h('div', { classe: 'reglages' },
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Mes IA'), h('small', {}, e.ias.map(c => ia(c).nom).join(', '))), bouton('Modifier', () => agir('onglet', 'choix'), 'accent')),
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux. Contre le bord gauche ou droit, elle passe à la verticale.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
-    reglage('Lancer Ondine au démarrage', '', e.auto, () => agir('auto', !e.auto)),
+    reglage('Lancer Bloop au démarrage', '', e.auto, () => agir('auto', !e.auto)),
     ...e.ias.map(c => nav(c, `Ouvrir ${ia(c).nom} dans le navigateur`, NAVIGATEUR[c] ?? "Avec ta connexion habituelle, au lieu de l'île.")))]
 }
 function pageSite () {
@@ -200,7 +200,7 @@ function recevoir (n) {
   if (n.forme !== 'panneau') { menuDe = null; confirme = classement = false }
   if (n.forme === 'pastille') {
     const de = n.annonce ? n.annonceDe : n.onglet, nom = ia(n.onglet)?.nom
-    $('pastille').replaceChildren(goutte(couleurDe(de), 32), h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Ondine')))
+    $('pastille').replaceChildren(goutte(couleurDe(de), 32), h('span', {}, n.annonce || (nom ? 'Demander à ' + nom : 'Ouvrir Bloop')))
   }
   if (n.forme !== 'panneau') return agir('zone', null)
   const defile = $('page').querySelector('.grille, .reglages')?.scrollTop ?? 0

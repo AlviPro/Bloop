@@ -26,7 +26,7 @@ jobs:
       - run: ${{ matrix.ecran }} npm test -- ${{ matrix.essai }}
         shell: bash
       # Retire les pointeurs Git LFS, pour ne garder que ce qui est fabriqué ici.
-      - run: rm -f installeurs/Ondine-* installeurs/SHA256SUMS.txt
+      - run: rm -f installeurs/Ondine-* installeurs/Bloop-* installeurs/SHA256SUMS.txt
         shell: bash
       - run: npm run installeurs
       - uses: actions/upload-artifact@v4
@@ -52,16 +52,19 @@ jobs:
       - name: Publier les installeurs
         run: |
           version="${GITHUB_REF_NAME#v}"
-          (cd installeurs && sha256sum Ondine-* > SHA256SUMS.txt)
-          gh release create "$GITHUB_REF_NAME" installeurs/* --latest --title "Ondine $version" --notes '`SHA256SUMS.txt` permet de vérifier un téléchargement.' --repo "$GITHUB_REPOSITORY"
+          (cd installeurs && sha256sum Bloop-* > SHA256SUMS.txt)
+          gh release create "$GITHUB_REF_NAME" installeurs/* --latest --title "Bloop $version" --notes '`SHA256SUMS.txt` permet de vérifier un téléchargement.' --repo "$GITHUB_REPOSITORY"
       - name: Mettre à jour les liens du README
         run: |
           version="${GITHUB_REF_NAME#v}"
           gh api "repos/$GITHUB_REPOSITORY/contents/README.md" > page.json
           jq -r .content page.json | base64 -d > avant.md
-          sed -E "s#(releases/download/v|Ondine-|Version )[0-9]+\.[0-9]+\.[0-9]+#\1$version#g" avant.md > apres.md
+          # Les fichiers s'appelaient Ondine-* jusqu'à la 2.4.1.
+          sed -E -e "s#(releases/download/v|Version )[0-9]+\.[0-9]+\.[0-9]+#\1$version#g" \
+            -e "s#(Ondine|Bloop)-[0-9]+\.[0-9]+\.[0-9]+#Bloop-$version#g" \
+            -e 's#\./Ondine-\*#./Bloop-*#g' avant.md > apres.md
           if cmp -s avant.md apres.md; then exit 0; fi
           gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/README.md" --silent \
-            -f message="Liens vers Ondine $version" \
+            -f message="Liens vers Bloop $version" \
             -f content="$(base64 -w0 apres.md)" \
             -f sha="$(jq -r .sha page.json)"

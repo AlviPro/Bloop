@@ -8,3 +8,7 @@ installeurs/*
 !installeurs/Ondine-*.deb
 !installeurs/Ondine-*.AppImage
 version-kde/build/
+!installeurs/Bloop-*.exe
+!installeurs/Bloop-*.dmg
+!installeurs/Bloop-*.deb
+!installeurs/Bloop-*.AppImage
