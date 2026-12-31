@@ -27,7 +27,7 @@ Les onglets affichent les vrais sites https://muse.ai (Meta) et https://claude.a
 écris part chez eux, comme dans un navigateur. Il en va de même pour chaque IA ajoutée, avec ses propres règles. Bloop ne lit ni n'enregistre ton mot de passe ; les cookies de session sont gardés dans
 `~/.local/share/bloop`. Micro, caméra et notifications demandent ton accord. Les liens vers d'autres sites
 s'ouvrent dans ton navigateur.
-Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/bloop`.
+Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/Bloop`.
 
 ## Développer
 

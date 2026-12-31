@@ -120,7 +120,7 @@ bool Integrations::basculer(const QString &agent, bool oui)
 
     QString copie;
     if (existait) {
-        const QString dossier = QDir::homePath() + "/Sauvegardes/bloop";
+        const QString dossier = QDir::homePath() + "/Sauvegardes/Bloop";
         copie = dossier + '/' + agent + "-settings-" + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss-zzz") + ".json";
         if (!QDir().mkpath(dossier) || !QFile::copy(chemin, copie))
             return echec(tr("Sauvegarde impossible : je n'ai rien modifié."));
