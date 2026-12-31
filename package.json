@@ -20,6 +20,11 @@
   "build": {
     "appId": "app.ondine.bureau",
     "copyright": "© 2026 AlviPro",
+    "publish": {
+      "provider": "github",
+      "owner": "AlviPro",
+      "repo": "Bloop"
+    },
     "directories": {
       "output": "installeurs",
       "buildResources": "ressources"
@@ -100,6 +105,14 @@
       "executableArgs": [
         "--ozone-platform=x11"
       ]
+    }
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
     }
   }
 }

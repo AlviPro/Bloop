@@ -115,12 +115,25 @@ function reglage (titre, detail, actif, clic) {
   return h('button', { classe: 'reglage', role: 'switch', 'aria-checked': !!actif, clic }, h('span', {}, h('b', {}, titre), detail && h('small', {}, detail)), h('i'))
 }
 const NAVIGATEUR = { claude: 'Utile si tu te connectes avec Google ou Apple.', gemini: 'Conseillé : Gemini demande un compte Google.' }
+function reglageMaj () {
+  const m = e.maj, n = m.nouvelle
+  const [detail, action] = {
+    '': ['', 'Vérifier'], cherche: ['Recherche…'], ajour: ['Tu as la dernière version.', 'Vérifier'],
+    dispo: [`La version ${n} est disponible.`, 'Télécharger'], telecharge: [`Téléchargement de la version ${n} : ${m.part} %`],
+    prete: [`La version ${n} est prête. ` + (m.mode === 'motdepasse' ? "Le mot de passe de l'ordinateur sera demandé." : m.auto ? "Elle s'installera à la fermeture de Bloop, ou tout de suite." : 'Bloop va redémarrer.'), 'Installer'],
+    erreur: ["La mise à jour n'a pas abouti. Vérifie ta connexion, puis réessaie.", 'Réessayer']
+  }[m.etape]
+  return [
+    h('div', { classe: 'reglage' }, h('span', { role: 'status' }, h('b', {}, 'Bloop ' + m.version), detail && h('small', {}, detail)), action && bouton(action, () => agir('maj'), 'accent', { id: 'maj' })),
+    reglage('Mises à jour automatiques', m.mode === 'page' ? 'Bloop te prévient quand une nouvelle version est disponible.' : m.mode === 'motdepasse' ? "Téléchargées toutes seules, puis installées d'un clic." : 'Téléchargées, puis installées à la fermeture de Bloop.', m.auto, () => agir('majAuto', !m.auto))]
+}
 function pageReglages () {
   const nav = (nom, titre, detail) => reglage(titre, detail, e.dehors[nom], () => agir('dehors', { nom, oui: !e.dehors[nom] }))
   return [h('div', { classe: 'reglages' },
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Mes IA'), h('small', {}, e.ias.map(c => ia(c).nom).join(', '))), bouton('Modifier', () => agir('onglet', 'choix'), 'accent')),
     h('div', { classe: 'reglage' }, h('span', {}, h('b', {}, 'Place de la barre'), h('small', {}, "Survole la barre, puis fais glisser la pastille où tu veux. Contre le bord gauche ou droit, elle passe à la verticale.")), e.deplacee && bouton('Remettre en haut', () => agir('recentrer'), 'accent')),
     reglage('Lancer Bloop au démarrage', '', e.auto, () => agir('auto', !e.auto)),
+    ...(e.maj ? reglageMaj() : []),
     ...e.ias.map(c => nav(c, `Ouvrir ${ia(c).nom} dans le navigateur`, NAVIGATEUR[c] ?? "Avec ta connexion habituelle, au lieu de l'île.")))]
 }
 function pageSite () {

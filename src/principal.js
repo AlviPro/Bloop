@@ -1,9 +1,10 @@
 // Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
-const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, ipcMain, nativeImage, screen, session, shell } = require('electron')
+const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, ipcMain, nativeImage, net, screen, session, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
 const { CATALOGUE, COMPTES } = require('./catalogue')
+const majs = require('./maj')
 
 const IA = Object.fromEntries(CATALOGUE.map(i => [i.cle, i]))
 const ESSAI = app.isPackaged ? '' : process.env.ONDINE_ADRESSE_ESSAI || '' // remplace tous les sites pendant les essais
@@ -12,12 +13,12 @@ const adresse = cle => ESSAI || IA[cle].url
 const SITES_MAX = 4 // sites gardés ouverts en même temps, pour ménager la mémoire
 const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
-let fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false, priseCote = ''
+let maj, fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false, priseCote = ''
 const vues = new Map()       // cle -> { vue, pret, panne }
 const nettoyages = new Set() // IA dont la session est en train d'être effacée
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
 const EN_HAUT = { ecran: null, x: 0.5, y: 0 } // place de la barre : écran, puis proportion de la largeur et de la hauteur libres
-let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT }
+let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT, maj: true }
 const etat = { forme: 'languette', onglet: 'choix', annonce: '', annonceDe: null } // onglet : une IA, 'autres' (en ajouter une), 'reglages' ou 'choix'
 
 // ---- réglages
@@ -32,7 +33,7 @@ const fichier = () => path.join(app.getPath('userData'), 'reglages.json')
 function lire () {
   try {
     const r = JSON.parse(fs.readFileSync(fichier(), 'utf8'))
-    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: dehorsLu(r.dehors), permissions: { ...r.permissions }, place: placeLue(r.place) }
+    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: dehorsLu(r.dehors), permissions: { ...r.permissions }, place: placeLue(r.place), maj: r.maj !== false }
   } catch {} // premier démarrage, ou fichier illisible : on repose la question
 }
 // Avant la 2.2, un seul réglage valait pour toutes les IA autres que Muse et Claude.
@@ -52,10 +53,10 @@ const premier = () => reglages.ias.length === 0
 // ---- lancement automatique
 const autoLinux = () => path.join(app.getPath('appData'), 'autostart', 'ondine-bureau.desktop')
 const auto = () => process.platform === 'linux' ? fs.existsSync(autoLinux()) : app.getLoginItemSettings().openAtLogin
-function mettreAuto (oui) {
+function mettreAuto (oui, programme = process.env.APPIMAGE || process.execPath) {
   if (process.platform !== 'linux') return app.setLoginItemSettings({ openAtLogin: oui })
   if (!oui) return fs.rmSync(autoLinux(), { force: true })
-  const exe = (process.env.APPIMAGE || process.execPath).replace(/(["`$\\])/g, '\\\\$1').replace(/%/g, '%%')
+  const exe = programme.replace(/(["`$\\])/g, '\\\\$1').replace(/%/g, '%%')
   fs.mkdirSync(path.dirname(autoLinux()), { recursive: true })
   fs.writeFileSync(autoLinux(), `[Desktop Entry]\nType=Application\nName=Bloop\nExec="${exe}" --ozone-platform=x11\nX-GNOME-Autostart-enabled=true\n`)
 }
@@ -302,7 +303,7 @@ const actions = {
     former(dansCadre(screen.getCursorScreenPoint(), b.x, b.y, b.width, b.height) ? 'pastille' : repos())
   },
   recentrer () { reglages.place = EN_HAUT; ecrire(); former(etat.forme) },
-  ouvrir () { ouvrir(etat.annonce ? (premier() || reglages.ias.includes(etat.annonceDe) ? etat.annonceDe : null) : null) },
+  ouvrir () { ouvrir(etat.annonce && etat.annonceDe === 'reglages' ? 'reglages' : etat.annonce ? (premier() || reglages.ias.includes(etat.annonceDe) ? etat.annonceDe : null) : null) },
   fermer,
   onglet (nom) {
     if (![...reglages.ias, 'autres', 'reglages', 'choix'].includes(nom) || premier()) return
@@ -360,13 +361,15 @@ const actions = {
   },
   lancer () { const c = etat.onglet; if (IA[c]) { dehors(adresse(c)); fermer() } },
   auto (oui) { mettreAuto(!!oui); diffuser() },
+  majAuto (oui) { reglages.maj = !!oui; ecrire(); maj?.regler(); if (oui) maj?.chercher(); diffuser() },
+  maj () { maj?.agir() },
   recharger, coller, repondre
 }
 function diffuser () {
   if (!fen || fen.isDestroyed()) return
   const cle = courante(), v = vues.get(cle)
   fen.webContents.send('etat', {
-    ...etat, cote: cote(), premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
+    ...etat, maj: maj && { ...maj.etat, auto: reglages.maj }, cote: cote(), premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
     vue: v ? { cle, pret: v.pret, panne: v.panne, connexion: connexion(v.vue.webContents.getURL()) } : null,
     permission: permission && permission.cle === cle ? permission.texte : ''
   })
@@ -375,7 +378,33 @@ function diffuser () {
 function menuPlateau () {
   const o = reglages.ias.map(c => ({ label: IA[c].nom, click: () => ouvrir(c) }))
   plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Bloop', click: () => ouvrir() }, ...o,
+    ...(maj?.etat.etape === 'prete' ? [{ label: `Installer Bloop ${maj.etat.nouvelle}`, click: () => maj.agir() }] : []),
     { label: 'Réglages', click: () => ouvrir('reglages') }, { type: 'separator' }, { label: 'Quitter', click: () => app.quit() }]))
+}
+
+// ---- mises à jour
+function preparerMaj (mode, outil, lireDerniere) {
+  maj = majs.creer({
+    mode, outil, lireDerniere, version: app.getVersion(), ouvrirPage: dehors, auto: () => reglages.maj, permis: () => !premier(),
+    change: () => { menuPlateau(); diffuser() }, annoncer: t => annoncer(t, 'reglages')
+  })
+  return maj
+}
+function modeMaj () {
+  if (process.platform === 'win32' || (process.platform === 'linux' && process.env.APPIMAGE)) return 'seule'
+  if (process.platform !== 'linux') return 'page'
+  try { return fs.readFileSync(path.join(process.resourcesPath, 'package-type'), 'utf8').trim() === 'deb' ? 'motdepasse' : 'page' } catch { return 'page' }
+}
+async function derniereVersion () {
+  const r = await net.fetch(majs.DERNIERE, { headers: { Accept: 'application/vnd.github+json' } })
+  if (!r.ok) throw new Error('GitHub répond ' + r.status)
+  return (await r.json()).tag_name
+}
+function suivreMaj () {
+  const mode = modeMaj(), outil = mode === 'page' ? null : require('electron-updater').autoUpdater
+  // Une AppImage dont le nom contient la version change de nom : le lancement au démarrage doit suivre.
+  outil?.on('appimage-filename-updated', chemin => { if (auto()) mettreAuto(true, chemin) })
+  preparerMaj(mode, outil, derniereVersion).surveiller()
 }
 function demarrer () {
   lire()
@@ -409,6 +438,7 @@ function demarrer () {
     plateau.on('click', () => { if (process.platform !== 'darwin') basculer() })
     menuPlateau()
   } catch (e) { console.warn('Icône de la barre système indisponible :', e.message) }
+  if (app.isPackaged) suivreMaj()
 }
 
 // Sous Wayland, une application ne peut pas choisir sa place à l'écran : on passe par XWayland.
@@ -425,4 +455,4 @@ else {
   if (process.platform === 'darwin') app.dock?.hide()
   app.whenReady().then(demarrer)
 }
-module.exports = { dossierDonnees, actions, etat, vues, reglages: () => reglages, permission: () => permission, fenetre: () => fen } // pour essais/essai.js
+module.exports = { preparerMaj, dossierDonnees, actions, etat, vues, reglages: () => reglages, permission: () => permission, fenetre: () => fen } // pour essais/essai.js

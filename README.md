@@ -44,10 +44,21 @@ ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta A
 - **Se connecter** : chaque IA garde sa propre connexion. Pour un lien ou un code reçu par e-mail, copie-le puis *Coller le lien ou le code*.
 - **Google refuse la connexion ?** C'est fréquent dans une application. *Passer par le navigateur* utilise ta connexion habituelle.
 
+## Mises à jour
+
+À partir de la version 2.6.0, Bloop cherche les nouvelles versions tout seul, peu après son démarrage puis toutes les six heures.
+
+- **Windows** et **AppImage** : téléchargée en arrière-plan, la nouvelle version s'installe à la fermeture de Bloop, ou tout de suite avec ⚙ › *Installer*.
+- **.deb** : téléchargée en arrière-plan, elle s'installe avec ⚙ › *Installer* ; le mot de passe de l'ordinateur est demandé.
+- **Mac** : Bloop te prévient et ouvre la page de téléchargement. macOS refuse qu'une application non signée se remplace elle-même.
+
+⚙ › *Mises à jour automatiques* coupe cette recherche. Avant la 2.6.0, il faut installer la nouvelle version à la main, une dernière fois.
+
 ## Vie privée
 
-Bloop affiche les vrais sites des IA : ce que tu y écris part chez elles, selon leurs règles. Elle n'envoie rien ailleurs,
-ne lit pas tes mots de passe et ne contacte aucun site avant ton choix. Réglages et connexions restent sur ton ordinateur :
+Bloop affiche les vrais sites des IA : ce que tu y écris part chez elles, selon leurs règles. Elle ne lit pas tes mots de passe
+et ne contacte aucun site avant ton choix. En dehors des sites que tu ouvres, elle n'interroge que GitHub,
+pour ses mises à jour : comme pour toute visite, GitHub voit ton adresse IP. Tu peux couper cette recherche dans ⚙. Réglages et connexions restent sur ton ordinateur :
 `%APPDATA%\Bloop` (Windows), `~/Library/Application Support/Bloop` (Mac), `~/.config/Bloop` (Linux),
 ou le dossier `Ondine` au même endroit si tu utilisais déjà l'application sous ce nom.
 Micro, caméra, position et notifications demandent ton accord.
@@ -63,6 +74,7 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
 
 - `src/principal.js` : fenêtre, sites, autorisations, réglages
 - `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre, avec une couleur de la palette (`TEINTES`, dans `interface.js`)
+- `src/maj.js` : mises à jour, à partir des *Releases*
 - `src/interface/` : ce qui est dessiné dans l'île
 - `essais/essai.js` : essais de bout en bout, avec un profil jetable
 - `version-kde/` : la version d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland

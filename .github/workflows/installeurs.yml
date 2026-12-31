@@ -38,6 +38,9 @@ jobs:
             installeurs/*.dmg
             installeurs/*.deb
             installeurs/*.AppImage
+            installeurs/*.exe.blockmap
+            installeurs/latest.yml
+            installeurs/latest-linux.yml
   publier:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: fabriquer
@@ -52,7 +55,11 @@ jobs:
       - name: Publier les installeurs
         run: |
           version="${GITHUB_REF_NAME#v}"
-          (cd installeurs && sha256sum Bloop-* > SHA256SUMS.txt)
+          # Lus par les applications installées pour se mettre à jour : sans eux, mieux vaut ne rien publier.
+          grep -q "Bloop-$version-Windows-Installeur.exe" installeurs/latest.yml
+          grep -q "Bloop-$version-Linux-x86_64.AppImage" installeurs/latest-linux.yml
+          grep -q "Bloop-$version-Linux-amd64.deb" installeurs/latest-linux.yml
+          (cd installeurs && sha256sum Bloop-*.exe Bloop-*.dmg Bloop-*.deb Bloop-*.AppImage > SHA256SUMS.txt)
           gh release create "$GITHUB_REF_NAME" installeurs/* --latest --title "Bloop $version" --notes '`SHA256SUMS.txt` permet de vérifier un téléchargement.' --repo "$GITHUB_REPOSITORY"
       - name: Mettre à jour les liens du README
         run: |
