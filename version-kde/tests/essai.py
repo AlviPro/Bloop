@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 """Essais de bout en bout de Bloop, dans un HOME jetable.
-usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|maj|deplacer|site|captures-jour|captures-nuit>
+usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|maj|question|ajouts|divers|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
 
@@ -19,11 +19,13 @@ if os.path.exists(theme):
 env = {k: v for k, v in os.environ.items() if not k.startswith('XDG_') or k == 'XDG_DATA_DIRS'}
 env.update(HOME=H, XDG_RUNTIME_DIR=T, BLOOP_SOCKET=SOCK, BLOOP_ESSAI='1', QT_FORCE_STDERR_LOGGING='1', QT_QPA_PLATFORM='offscreen',
            QT_QUICK_BACKEND='rhi', QT_QPA_PLATFORMTHEME='', LANG='fr_FR.UTF-8')
-if CAS in ('web', 'navigateur', 'autres', 'options') or CAS.startswith('captures'):
+if CAS in ('web', 'navigateur', 'autres', 'options', 'question', 'ajouts', 'divers') or CAS.startswith('captures'):
     class Page(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
+            if self.path in ('/rapport.pdf', '/coupe'):
+                self.send_response(200); self.send_header('Content-Disposition', 'attachment'); self.send_header('Content-Length', '4' if self.path == '/rapport.pdf' else '99999'); self.end_headers(); self.wfile.write(b'%PDF'); return
             self.send_response(403 if self.path == '/controle' else 200); self.send_header('Content-Type', 'text/html; charset=utf-8'); self.end_headers()
-            self.wfile.write('<title>Local</title><body style="font:18px sans-serif;padding:40px">Page locale d’essai</body>'.encode())
+            self.wfile.write('''<title>Local</title><body style="font:18px sans-serif;padding:40px">Page locale d’essai<div id="fil"></div><form onsubmit="fil.textContent += '[' + t.value + ']'; t.value = ''; return false"><textarea id="t" style="width:300px;height:60px"></textarea><button type="submit" aria-label="Envoyer">↑</button></form></body>'''.encode())
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -45,18 +47,25 @@ def lancer(): return subprocess.Popen([BUILD + '/bloop'], env=env, stdout=journa
 if CAS == 'maj':
     # Bloop installé dans le HOME jetable, et un faux GitHub qui propose une petite version 9.9.9
     import io, tarfile
+    subprocess.run(['openssl', 'genpkey', '-algorithm', 'ed25519', '-out', T + '/cle'], check=True); subprocess.run(['openssl', 'pkey', '-in', T + '/cle', '-pubout', '-out', T + '/cle.pub'], check=True); env['BLOOP_MAJ_CLE'] = T + '/cle.pub'
     for n in ('bloop', 'bloop-relais'): os.makedirs(H + '/.local/bin', exist_ok=True); shutil.copy2(f'{BUILD}/{n}', H + '/.local/bin/')
-    BUILD = H + '/.local/bin'; offre = {'version': '9.9.9', 'aide': 0, 'demandes': []}
+    BUILD = H + '/.local/bin'; offre = {'version': '9.9.9', 'aide': 0, 'fausse': False, 'demandes': []}
     class Depot(http.server.BaseHTTPRequestHandler):
         def do_GET(self):
             offre['demandes'].append(self.path); v = offre['version']; cmake = f'cmake_minimum_required(VERSION 3.22)\nproject(bloop VERSION {v} LANGUAGES NONE)\ninstall(PROGRAMS bloop bloop-relais DESTINATION bin)\n'
+            if offre.get('absente') and self.path == '/signature': self.send_response(404); self.end_headers(); return
             if self.path == '/derniere': c = json.dumps({'tag_name': 'v9.0.0'}).encode()
             elif self.path == '/cmake': c = cmake.encode()
             else:
                 b = io.BytesIO(); t = tarfile.open(fileobj=b, mode='w:gz')
                 for n, x in (('version-kde/CMakeLists.txt', cmake), ('version-kde/bloop', f'#!/bin/sh\n[ "$1" = --help ] && exit {offre["aide"]}\necho lancee > {T}/nouvelle\n'), ('version-kde/bloop-relais', '#!/bin/sh\n'), ('README.md', 'non')):
                     i = tarfile.TarInfo('Bloop-9.0.0/' + n); i.size = len(x.encode()); i.mode = 0o755; t.addfile(i, io.BytesIO(x.encode()))
-                t.close(); c = b.getvalue()
+                t.close(); offre['archive'] = c = b.getvalue()
+                if self.path == '/signature':
+                    open(T + '/a', 'wb').write(c); subprocess.run(['openssl', 'pkeyutl', '-sign', '-inkey', T + '/cle', '-rawin', '-in', T + '/a', '-out', T + '/a.sig'], check=True); c = open(T + '/a.sig', 'rb').read()
+                    if offre['fausse']: c = bytes([c[0] ^ 1]) + c[1:]
+                    offre['garde'] = offre['archive']
+                else: c = offre['garde']
             self.send_response(200); self.end_headers(); self.wfile.write(c)
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Depot); threading.Thread(target=srv.serve_forever, daemon=True).start()
@@ -276,6 +285,9 @@ try:
         ok('aucune recherche pendant les essais sans clic', offre['demandes'] == [])
         offre['version'] = etat()['version']; cmd('maj'); e = attendre('ajour', 'erreur'); ok('même version : rien à faire', e['maj'] == 'ajour' and '/archive' not in offre['demandes'], (e, offre['demandes']))
         offre['version'] = '0.0.1'; cmd('maj'); time.sleep(1); ok('jamais de retour en arrière', attendre('ajour', 'erreur')['maj'] == 'ajour')
+        offre.update(version='9.9.9', absente=True); cmd('maj'); e = attendre('erreur', 'prete'); ok('version sans signature : rien à installer', e['maj'] == 'erreur' and 'pas encore prête' in e['probleme'], e); offre['absente'] = False
+        offre['fausse'] = True; cmd('maj'); e = attendre('erreur', 'prete'); offre['fausse'] = False
+        ok('fausse signature refusée, rien compilé', e['maj'] == 'erreur' and "n'est pas valable" in e['probleme'] and open(prog, 'rb').read() == origine and not os.path.exists(H + '/.cache/bloop/maj/source/version-kde'), e)
         offre.update(version='9.9.9', aide=3); cmd('maj'); e = attendre('erreur', 'prete')
         ok("une version qui ne démarre pas n'est pas installée", e['maj'] == 'erreur' and 'ne démarre pas' in e['probleme'] and open(prog, 'rb').read() == origine, e)
         cmd('ouvrir', page='reglages'); photo('erreur'); cmd('fermer')
@@ -286,6 +298,42 @@ try:
         ok('aucun reste', not [f for f in os.listdir(H + '/.local/bin') if f.endswith('.nouveau')] and not os.path.exists(H + '/.cache/bloop/maj'), os.listdir(H + '/.local/bin'))
         cmd('ouvrir', page='reglages'); photo('prete'); ok('Bloop continue de tourner en attendant', app.poll() is None)
         cmd('maj'); app.wait(10); time.sleep(1.5); ok('« Redémarrer » lance la nouvelle version', app.returncode == 0 and os.path.exists(T + '/nouvelle'), app.returncode)
+    elif CAS == 'question':
+        def faire(nom, *v): cmd('action', nom=nom, valeurs=list(v))
+        cmd('ouvrir', page='autres'); cmd('autre', cle='mistral'); cmd('valider'); js('1', site='ia-mistral')
+        cmd('ouvrir', page='question'); time.sleep(.5); photo('page'); ok('page question ouverte', etat()['onglet'] == 'question')
+        faire('demander', 'Bonjour "à tous"', ['muse', 'claude', 'mistral'], True); time.sleep(3)
+        for s in ('muse', 'claude', 'ia-mistral'): r = js('fil.textContent', site=s); ok(f'{s} : question écrite et envoyée une fois', r == '[Bonjour "à tous"]', r)
+        faire('demander', 'à relire', ['muse'], False); time.sleep(2.5); r = js("t.value + '|' + fil.textContent"); ok('sans envoi, elle est seulement écrite', r.startswith('à relire|') and '[à relire]' not in r, r)
+        js("document.querySelector('form').remove(), 1", site='claude'); faire('demander', 'perdue ?', ['claude'], True); time.sleep(27)
+        e = etat('avis'); ok('aucun champ : la question est copiée, avec un message', e['texte'].startswith("Claude n'est pas prête"), e); photo('copiee')
+    elif CAS == 'ajouts':
+        def faire(nom, *v): cmd('action', nom=nom, valeurs=list(v))
+        def conf(): return open(H + '/.config/bloop/bloop.conf').read()
+        site = {'cle': 'site1', 'nom': 'Mon site', 'couleur': 'grise', 'url': 'https://exemple.fr/'}; compte = {'cle': 'claude2', 'nom': 'Travail', 'couleur': 'violette', 'base': 'claude'}
+        cmd('ouvrir', page='claude'); js("localStorage.setItem('k','perso'), window.garde = 1, 1", site='claude')
+        faire('inscrire', site); ok('site ajouté et ouvert', js('document.title', site='ia-site1') == 'Local' and etat()['onglet'] == 'site1', etat()); js("localStorage.setItem('k','site'), 1", site='ia-site1')
+        faire('inscrire', compte); r = js("String(localStorage.getItem('k'))", site='ia-claude2'); ok('deuxième compte : connexion séparée', r == 'null', r); photo('compte')
+        ok('ajouter ne recharge pas les autres', js('String(window.garde)', site='claude') == '1')
+        e = etat('onglet-claude2'); cmd('souris', geste='droit', x=e['cx'], y=e['cy']); photo('options')
+        e = etat('compte'); [cmd('souris', geste=g, x=e['cx'], y=e['cy']) for g in ('appuyer', 'relacher')]; photo('nom')
+        cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); cmd('ouvrir', page='claude2'); ok('ajouts gardés après redémarrage', etat()['ias'] == 'muse,claude,site1,claude2' and js('document.title', site='ia-claude2') == 'Local', etat())
+        faire('oublier', 'site1'); e = etat(); ok('oublier : onglet retiré', e['ias'] == 'muse,claude,claude2' and 'site1' not in conf().split('persos')[1].split('\n')[0], (e, conf()))
+        time.sleep(3.2); faire('inscrire', site); r = js("String(localStorage.getItem('k'))", site='ia-site1'); ok('et connexion effacée', r == 'null', r)
+        cmd('ouvrir', page='autres'); photo('autres')
+    elif CAS == 'divers':
+        def faire(nom, *v): cmd('action', nom=nom, valeurs=list(v))
+        cmd('ouvrir', page='muse'); js('1'); l0 = float(js('innerWidth')); faire('zoomer', 0.1); time.sleep(.6); l1 = float(js('innerWidth')); ok('le texte du site grossit', 1.05 < l0 / l1 < 1.15, (l0, l1))
+        js("location.href='/autre', 1"); time.sleep(1.5); l2 = float(js('innerWidth')); ok('le zoom tient après une navigation', abs(l2 - l1) < 3, (l1, l2)); faire('zoomer', 0)
+        faire('taille', 'grande'); e = etat(); ok("l'île s'agrandit", e['l'] == 820 and e['x'] >= 0 and e['x'] + e['l'] <= e['L'], e); photo('grande'); faire('taille', 'normale'); ok('puis revient', etat()['l'] == 620)
+        cmd('ouvrir', page='reglages'); photo('reglages'); faire('langue', 'en'); photo('anglais'); cmd('ouvrir', page='question'); photo('anglais-question'); cmd('ouvrir', page='muse'); cmd('ouvrir', page='autres'); photo('anglais-autres')
+        ok('interface en anglais', etat('onglet-autres')['texte'] == 'Other AIs', etat('onglet-autres')); faire('langue', 'fr'); ok('retour en français', etat('onglet-autres')['texte'] == 'Autres IA')
+        cmd('ouvrir', page='muse'); js("location.href='/rapport.pdf', 1"); time.sleep(1.5); e = etat('avis'); ok('téléchargement terminé : annoncé', e['texte'].startswith('Téléchargé · rapport'), e); photo('telecharge')
+        js("location.href='/coupe', 1"); time.sleep(2); e = etat('avis'); ok('téléchargement interrompu : signalé', "n'a pas abouti" in e['texte'], e)
+        # Mémoire : un site inutilisé est fermé, mais pas s'il contient un texte commencé
+        cmd('ouvrir', page='claude'); js("t.value = 'brouillon', 1", site='claude'); cmd('ouvrir', page='muse'); js('1'); cmd('fermer'); faire('inactivite', 0); time.sleep(.3); faire('alleger'); time.sleep(1)
+        ok('site inutilisé fermé', js('1', 2) == ''); ok('texte commencé : le site reste ouvert', js('t.value', site='claude') == 'brouillon')
+        cmd('ouvrir', page='muse'); ok('il se rouvre au besoin', js('document.title') == 'Local'); faire('alleger'); time.sleep(.5); ok("celui à l'écran n'est jamais fermé", js('1') == '1')
     elif CAS == 'panne':
         cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
         ok('anciens réglages repris', etat()['ias'] == 'muse,claude,chatgpt,duck', etat()['ias'])
@@ -317,7 +365,7 @@ finally:
         try: app.wait(4)
         except subprocess.TimeoutExpired: app.kill()
     shutil.rmtree(T, ignore_errors=True)
-bruit = ('mise à jour impossible (la nouvelle version ne démarre pas', 'Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
+bruit = ('mise à jour impossible (la nouvelle version ne démarre pas', 'mise à jour impossible (cette version', 'mise à jour impossible (la signature', 'Vulkan', 'GPUInfo', 'js:', 'dbus', 'Failed to connect to the bus',
          # propres au mode sans écran
          'kf.windowsystem: Could not find any platform plugin', 'is not a wayland window', 'systemTrayWindowChanged', 'does not support setting window masks')
 texte = [l for l in open(f'{SORTIE}/{CAS}.log').read().splitlines() if l.strip() and ('Ias.js' in l or not any(b in l for b in bruit))]

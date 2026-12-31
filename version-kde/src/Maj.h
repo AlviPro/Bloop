@@ -35,7 +35,7 @@ private:
     void lire(const QUrl &adresse, std::function<void(const QByteArray &)> suite);
     void lancer(const QString &programme, const QStringList &arguments, std::function<void()> suite, const QString &sinon);
     void preparer();
-    void compiler(const QByteArray &archive);
+    void compiler(const QByteArray &archive, const QByteArray &signature);
     void installer();
     void redemarrer();
     QString m_etape, m_nouvelle, m_probleme, m_etiquette, m_programme, m_prefixe, m_dossier;

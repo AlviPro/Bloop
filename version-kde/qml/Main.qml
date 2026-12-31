@@ -3,6 +3,7 @@ import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Shapes
 import org.kde.layershell 1.0 as LayerShell
 import "Ias.js" as Ias
 
@@ -21,7 +22,7 @@ Window {
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
     LayerShell.Window.exclusionZone: 0
     LayerShell.Window.keyboardInteractivity: ouvert ? LayerShell.Window.KeyboardInteractivityOnDemand : LayerShell.Window.KeyboardInteractivityNone
-    Component.onCompleted: Ile.afficher(f)
+    Component.onCompleted: { listerSites(); Ile.afficher(f) }
     onVisibleChanged: if (visible) Qt.callLater(tracer)
 
     property bool ouvert: false
@@ -30,24 +31,41 @@ Window {
     // Contre le bord gauche ou droit, la languette et la pastille sont verticales.
     readonly property bool vertical: place.x === 0 || place.x === 1
     readonly property int presDuBord: 48 // le pointeur à cette distance d'un côté de l'écran, elle tourne
-    readonly property real hautPanneau: Math.min(800, height - 40)
+    readonly property real hautPanneau: Math.min(({ grande: 920, geante: 1040 })[Ile.options.taille] ?? 800, height - 40)
     readonly property bool dialogue: site?.dialogue ?? false
+    // Sites et comptes ajoutés par l'utilisateur ; « Ias » les connaît dès que cette valeur change.
+    readonly property var ajouts: { let l = []; try { l = JSON.parse(Ile.options.persos) } catch (e) {} return Ias.definir(Array.isArray(l) ? l : []) }
+    onAjoutsChanged: listerSites()
+    readonly property real largeurPanneau: Math.min(({ grande: 820, geante: 1040 })[Ile.options.taille] ?? 620, width - 12)
     // Les IA qui ont un onglet, dans l'ordre.
-    readonly property var mesIas: Ile.ias.filter((c, i, l) => Ias.trouver(c) && l.indexOf(c) === i)
+    readonly property var mesIas: (ajouts, Ile.ias.filter((c, i, l) => Ias.trouver(c) && l.indexOf(c) === i))
     property var ouvertes: []     // IA ajoutées dont le site est chargé, la plus récente en dernier
     readonly property int ouvertesMax: 3 // pour ménager la mémoire
-    readonly property var ia: Ias.trouver(onglet) // null dans « Autres IA » et les réglages
+    readonly property var ia: (ajouts, Ias.trouver(onglet)) // null dans « Autres IA » et les réglages
     readonly property bool dehors: !!ia && Ias.dehors(Ile.navigateur, onglet)
-    readonly property bool ajoutee: Ias.CATALOGUE.some(i => i.cle === onglet) // sa page est dans « sites »
-    readonly property Loader web: onglet === "muse" ? pageMuse : onglet === "claude" ? webClaude
-        : sites.count ? sites.itemAt(Ias.CATALOGUE.findIndex(i => i.cle === onglet)) : null
+    readonly property bool ajoutee: !!ia && onglet !== "muse" && onglet !== "claude" // sa page est dans « sites »
+    readonly property Loader web: chargeurDe(onglet)
+    function chargeurDe(cle) {
+        if (cle === "muse") return pageMuse
+        if (cle === "claude") return webClaude
+        for (let i = 0; i < sites.count; ++i) if (modeleSites.get(i).cle === cle) return sites.itemAt(i)
+        return null
+    }
+    // Un site ajouté s'inscrit à la suite : les autres ne sont pas rechargés.
+    ListModel { id: modeleSites }
+    function listerSites() {
+        const la = []
+        for (let i = 0; i < modeleSites.count; ++i) la.push(modeleSites.get(i).cle)
+        for (const i of Ias.toutes()) if (!["muse", "claude", ...la].includes(i.cle)) modeleSites.append({ cle: i.cle })
+    }
     readonly property Item site: dehors ? null : web?.item?.site ?? null
     function adresseDe(cle) { return cle === "muse" ? Ile.adresseMuse : cle === "claude" ? Ile.adresseClaude : Ile.adresseAutre(Ias.trouver(cle).url) }
     property string onglet: mesIas[0]
     property string options: ""      // IA dont les options sont affichées (clic droit sur sa goutte)
     property bool confirme: false    // « Se déconnecter » attend sa confirmation
     property bool classement: false  // les onglets se déplacent en les faisant glisser
-    function replierOptions() { options = ""; confirme = false; classement = false }
+    property bool compte: false      // on donne un nom à un deuxième compte
+    function replierOptions() { options = ""; compte = false; confirme = false; classement = false }
     property string annonce: ""
     property string annonceDe: "claude"
     // Couleur de la goutte : celle de l'IA dont il est question.
@@ -62,9 +80,11 @@ Window {
 
     function ouvrir(page) {
         if (page === "agents") { onglet = "claude"; pageClaude.sessions = true }
-        else if (["autres", "reglages", ...mesIas].includes(page)) { onglet = page; if (page === "claude") pageClaude.sessions = false }
+        else if (["autres", "reglages", "question", ...mesIas].includes(page)) { onglet = page; if (page === "claude") pageClaude.sessions = false }
         ouvert = true
         annonce = ""
+        noterUsage()
+        if (onglet === "question") Qt.callLater(pageQuestion.viser)
         if (ia && !dehors) {
             if (ajoutee) lancement.restart()
             else web.active = true // chargé à la première ouverture seulement
@@ -127,7 +147,74 @@ Window {
         Ile.setDehors(nom, false)
         ouvrir(nom)
     }
-    function fermer() { ouvert = false; replierOptions() }
+    function fermer() {
+        noterUsage()
+        ouvert = false
+        replierOptions()
+        if (onglet === "question") onglet = mesIas[0]
+    }
+
+    // ---- sites et comptes ajoutés
+    function inscrire(p) {
+        if (!p) return
+        Ile.regler("persos", JSON.stringify([...ajouts, p]))
+        ajouter(p.cle)
+    }
+    function oublier(cle) { // retiré pour de bon, avec sa connexion
+        if (!ajouts.some(p => p.cle === cle) || (mesIas.includes(cle) && mesIas.length < 2)) return
+        retirer(cle)
+        decharger(cle)
+        Ile.oublierSession("ia-" + cle)
+        Ile.setDehors(cle, false)
+        Ile.regler("persos", JSON.stringify(ajouts.filter(p => p.cle !== cle)))
+    }
+
+    // ---- question posée à une ou plusieurs IA
+    property var depots: [] // { cle, texte, envoyer, vu, debut }
+    function demander(texte, ias, envoyer) {
+        if (!texte || !ias.length) return
+        const ajoutees = ias.filter(c => c !== "muse" && c !== "claude")
+        ouvertes = [...ouvertes.filter(c => !ajoutees.includes(c)), ...ajoutees].slice(-ouvertesMax)
+        if (ias.includes("muse")) pageMuse.active = true
+        if (ias.includes("claude")) webClaude.active = true
+        depots = [...depots, ...ias.map(c => ({ cle: c, texte: texte, envoyer: envoyer, vu: 0, debut: Date.now() }))]
+        ouvrir(ias[0])
+    }
+    Timer {
+        interval: 600; repeat: true; running: f.depots.length > 0
+        onTriggered: { for (const d of f.depots) {
+            const s = f.chargeurDe(d.cle)?.item?.site
+            if (s?.chargee && ++d.vu >= 2) s.deposer(d.texte, d.envoyer, fait => { if (fait) f.depots = f.depots.filter(x => x !== d) })
+            if (Date.now() - d.debut < 25000 && !s?.panne) continue
+            f.depots = f.depots.filter(x => x !== d)
+            Ile.copier(d.texte)
+            f.aviser(qsTr("%1 n'est pas prête : ta question est copiée, colle-la toi-même.").arg(Ias.trouver(d.cle)?.nom ?? d.cle), "", d.cle)
+        } }
+    }
+    // Le texte sélectionné n'est lisible, sous Wayland, qu'une fois l'île au premier plan.
+    Timer { id: reprise; interval: 200; onTriggered: { const s = Ile.selection(); if (s) pageQuestion.texte = s; pageQuestion.viser() } }
+
+    // ---- bandeau dans l'île ; repliée, la pastille l'annonce
+    property var avis: null // { texte, chemin }
+    function aviser(texte, chemin, de) { avis = { texte: texte, chemin: chemin }; annoncer(texte, de); finAvis.restart() }
+    Timer { id: finAvis; interval: 30000; onTriggered: f.avis = null }
+
+    function zoomer(pas) { Ile.regler("zoom", pas ? Math.max(0.5, Math.min(2, Math.round((Ile.options.zoom + pas) * 10) / 10)) : 1) }
+    Shortcut { sequences: ["Ctrl++", "Ctrl+="]; enabled: !!f.site; onActivated: f.zoomer(0.1) }
+    Shortcut { sequence: "Ctrl+-"; enabled: !!f.site; onActivated: f.zoomer(-0.1) }
+    Shortcut { sequence: "Ctrl+0"; enabled: !!f.site; onActivated: f.zoomer(0) }
+
+    // ---- mémoire : un site inutilisé depuis longtemps est fermé, sauf s'il contient un texte commencé ou joue un son
+    property var usages: ({})
+    property int inactivite: 60 * 60 * 1000
+    function noterUsage() { usages[onglet] = Date.now() }
+    function alleger() {
+        for (const c of ["muse", "claude", ...ouvertes]) {
+            if ((ouvert && c === onglet) || depots.some(d => d.cle === c) || Date.now() - (usages[c] ?? 0) < inactivite) continue
+            chargeurDe(c)?.item?.site?.siLibre(() => { if (!(f.ouvert && c === f.onglet)) f.decharger(c) })
+        }
+    }
+    Timer { interval: 5 * 60 * 1000; repeat: true; running: true; onTriggered: f.alleger() }
     // Tout près d'un bord ou du milieu, l'île s'y colle.
     function lacher() {
         if (!glisse) return
@@ -146,10 +233,10 @@ Window {
     function annoncer(t, de) { if (!ouvert) { annonceDe = de; annonce = t; finAnnonce.restart() } }
     function tracer() { Ile.zone(f, ile.x, ile.y, ile.width, ile.height, ile.radius) }
     // Un clic ailleurs referme le panneau, sauf pendant le choix d'un fichier.
-    onActiveChanged: if (!active && ouvert && !f.dialogue) replis.restart(); else replis.stop()
-    onOngletChanged: { options = ""; confirme = false; Qt.callLater(suivre) } // suivre : une fois à jour ce qui dépend de l'onglet
+    onActiveChanged: if (!active && ouvert && !f.dialogue && !Ile.options.epingle) replis.restart(); else replis.stop()
+    onOngletChanged: { options = ""; compte = false; confirme = false; Qt.callLater(suivre) } // suivre : une fois à jour ce qui dépend de l'onglet
     function suivre() { if (ouvert) ouvrir("") }
-    Timer { id: replis; interval: 150; onTriggered: if (!f.active && !f.dialogue) f.fermer() }
+    Timer { id: replis; interval: 150; onTriggered: if (!f.active && !f.dialogue && !Ile.options.epingle) f.fermer() }
     Timer { id: finAnnonce; interval: 6000; onTriggered: f.annonce = "" }
     Shortcut { sequence: "Escape"; onActivated: f.options || f.classement ? f.replierOptions() : f.fermer() }
 
@@ -157,10 +244,12 @@ Window {
         target: Ile
         function onDemandeOuverture(page) { f.ouvrir(page) }
         function onDemandeFermeture() { f.fermer() }
+        function onDemandeQuestion() { f.ouvrir("question"); reprise.restart() }
+        function onEssaiAction(nom, v) { nom === "epingler" ? Ile.regler("epingle", v[0]) : nom === "taille" || nom === "zoom" || nom === "langue" ? Ile.regler(nom, v[0]) : nom === "inactivite" ? f.inactivite = v[0] : f[nom](...v) }
         function onDemandeBascule() { f.ouvert ? f.fermer() : f.ouvrir("") }
     }
     Connections { target: Maj; function onAnnonce(texte) { f.annoncer(texte, "reglages") } }
-    Connections { target: Agents; function onSessionFinie(agent, projet) { f.annoncer(agent + " a terminé · " + projet, "claude") } }
+    Connections { target: Agents; function onSessionFinie(agent, projet) { f.annoncer(qsTr("%1 a terminé · %2").arg(agent).arg(projet), "claude") } }
 
     // Ombre évidée sous l'île, pour ne pas griser le verre translucide.
     Item {
@@ -191,7 +280,7 @@ Window {
         property real marge: f.forme === "languette" ? 0 : 6
         x: marge + Math.max(0, f.width - 2 * marge - width) * f.place.x
         y: marge + Math.max(0, f.height - 2 * marge - height) * f.place.y
-        width: ({ languette: f.vertical ? 7 : 92, pastille: f.vertical ? 46 : 300, carte: 460, panneau: 620 })[f.forme]
+        width: ({ languette: f.vertical ? 7 : 92, pastille: f.vertical ? 46 : 300, carte: 460, panneau: f.largeurPanneau })[f.forme]
         height: f.forme === "languette" ? (f.vertical ? 92 : 7) : f.forme === "pastille" ? (f.vertical ? 300 : 46)
               : f.forme === "carte" ? carte.implicitHeight + 36 : f.hautPanneau
         radius: f.forme === "languette" ? 3.5 : f.forme === "pastille" ? 23 : 26
@@ -268,7 +357,7 @@ Window {
             onCanceled: f.lacher()
             onClicked: if (!bouge) f.ouvrir(Agents.actifs > 0 ? "agents" : f.annonce ? f.annonceDe : "")
             Accessible.role: Accessible.Button
-            Accessible.name: "Ouvrir Bloop"
+            Accessible.name: qsTr("Ouvrir Bloop")
         }
         GridLayout {
             anchors { fill: parent; leftMargin: f.vertical ? 0 : 10; rightMargin: f.vertical ? 0 : 18; topMargin: f.vertical ? 10 : 0; bottomMargin: f.vertical ? 18 : 0 }
@@ -293,9 +382,9 @@ Window {
                 textFormat: Text.PlainText; elide: empile ? Text.ElideNone : Text.ElideRight
                 color: Theme.texte; font.weight: Font.Medium
                 text: empile ? Array.from(f.ia ? f.ia.nom : "Bloop").join("\n")
-                    : depot.containsDrag ? "Ouverture…"
+                    : depot.containsDrag ? qsTr("Ouverture…")
                     : f.annonce ? f.annonce
-                    : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Bloop"
+                    : Agents.actifs > 0 ? Agents.resume : f.ia ? qsTr("Demander à %1").arg(f.ia.nom) : qsTr("Ouvrir Bloop")
             }
             }
         }
@@ -313,7 +402,7 @@ Window {
         // ---- panneau
         ColumnLayout {
             x: 16; y: 12
-            width: 588; height: f.hautPanneau - 28
+            width: f.largeurPanneau - 32; height: f.hautPanneau - 28
             visible: f.forme === "panneau"
             opacity: ile.height > f.hautPanneau * 0.6 ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 130 } }
@@ -385,7 +474,7 @@ Window {
                                 x: tenu ? onglets.xTenu : onglets.xDe(modelData)
                                 z: tenu ? 1 : 0
                                 Behavior on x { enabled: onglets.tenu !== "" && !o.tenu; NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                                text: Ias.trouver(modelData).nom; couleur: Ias.couleur(modelData)
+                                text: Ias.trouver(modelData)?.nom ?? ""; couleur: Ias.couleur(modelData)
                                 actif: f.onglet === modelData; serre: !actif && rangee.niveau > 1
                                 humeur: modelData !== "claude" ? "veille" : f.aDemande ? "alerte" : f.occupe ? "pense" : "veille"
                                 remue: f.classement; tenu: onglets.tenu === modelData
@@ -435,33 +524,51 @@ Window {
                             objectName: "onglet-autres"
                             x: onglets.xDe("")
                             visible: pageAutres.restantes.length > 0
-                            text: "Autres IA"; court: "+"; couleur: "verte"; actif: f.onglet === "autres"; serre: !actif && rangee.niveau > 0
+                            text: qsTr("Autres IA"); court: "+"; couleur: "verte"; actif: f.onglet === "autres"; serre: !actif && rangee.niveau > 0
                             onClicked: f.choisir("autres")
                         }
                     }
                 }
                 Bouton {
                     visible: !!f.site; text: "⟳"; font.pointSize: 12; leftPadding: 10; rightPadding: 10
-                    encre: Theme.texteDoux; aide: "Recharger la page"
+                    encre: Theme.texteDoux; aide: qsTr("Recharger la page")
                     onClicked: f.site?.recharger()
                 }
                 Bouton {
                     visible: !!f.ia; text: "↗"; font.pointSize: 12; leftPadding: 10; rightPadding: 10
-                    encre: Theme.texteDoux; aide: "Ouvrir dans le navigateur"
+                    encre: Theme.texteDoux; aide: qsTr("Ouvrir dans le navigateur")
                     onClicked: { Ile.ouvrirLien(f.adresseDe(f.onglet).toString()); f.fermer() }
                 }
                 Bouton {
-                    text: "⚙"; font.pointSize: 12; leftPadding: 10; rightPadding: 10; aide: "Réglages"
+                    text: "✎"; font.pointSize: 12; leftPadding: 10; rightPadding: 10; aide: qsTr("Poser une question")
+                    encre: f.onglet === "question" ? Theme.accent : Theme.texteDoux
+                    onClicked: f.onglet = "question"
+                }
+                Bouton {
+                    objectName: "epingle"
+                    text: "  "; font.pointSize: 12; leftPadding: 10; rightPadding: 10; Accessible.name: qsTr("Garder l'île ouverte")
+                    Shape {
+                        anchors.centerIn: parent; width: 16; height: 16; preferredRendererType: Shape.CurveRenderer
+                        ShapePath { strokeColor: Ile.options.epingle ? Theme.accent : Theme.texteDoux; strokeWidth: 1.5; fillColor: Ile.options.epingle ? strokeColor : "transparent"; joinStyle: ShapePath.RoundJoin; capStyle: ShapePath.RoundCap
+                            PathSvg { path: "M5 1.5h6l-1 1.5v4l2.5 2.5h-9L6 7V3L5 1.5M8 9.5v5" } }
+                    }
+                    aide: Ile.options.epingle ? qsTr("Épinglée : l'île reste ouverte") : qsTr("Garder l'île ouverte")
+                    encre: Ile.options.epingle ? Theme.accent : Theme.texteDoux
+                    onClicked: Ile.regler("epingle", !Ile.options.epingle)
+                }
+                Bouton {
+                    text: "⚙"; font.pointSize: 12; leftPadding: 10; rightPadding: 10; aide: qsTr("Réglages")
                     encre: f.onglet === "reglages" ? Theme.accent : Theme.texteDoux
                     onClicked: f.onglet = "reglages"
                 }
-                Bouton { text: "✕"; leftPadding: 10; rightPadding: 10; encre: Theme.texteDoux; aide: "Fermer (Échap)"; onClicked: f.fermer() }
+                Bouton { text: "✕"; leftPadding: 10; rightPadding: 10; encre: Theme.texteDoux; aide: qsTr("Fermer (Échap)"); onClicked: f.fermer() }
             }
             // Options d'un onglet, ou mode reclassement
             Rectangle {
                 id: bande
                 readonly property var ia: Ias.trouver(f.options)
                 readonly property bool ailleurs: !!ia && Ias.dehors(Ile.navigateur, f.options)
+                readonly property bool simple: !f.classement && !f.confirme && !f.compte
                 readonly property bool seule: f.mesIas.length < 2
                 Layout.fillWidth: true
                 visible: f.classement || !!ia
@@ -475,15 +582,24 @@ Window {
                     Text {
                         Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.texte; font.pointSize: 9.5
                         font.weight: f.classement || f.confirme ? Font.Normal : Font.DemiBold
-                        text: f.classement ? "Fais glisser les gouttes pour les reclasser." : f.confirme ? "Te déconnecter de " + bande.ia?.nom + " ? Il faudra te reconnecter."
-                            : (bande.ia?.nom ?? "") + (bande.ailleurs ? " · ouverte dans ton navigateur" : "")
+                        text: f.classement ? qsTr("Fais glisser les gouttes pour les reclasser.") : f.confirme ? qsTr("Te déconnecter de %1 ? Il faudra te reconnecter.").arg(bande.ia?.nom)
+                            : f.compte ? qsTr("Autre compte %1").arg(Ias.trouver(bande.ia?.base ?? bande.ia?.cle)?.nom) : (bande.ia?.nom ?? "") + (bande.ailleurs ? qsTr(" · ouverte dans ton navigateur") : "")
                     }
-                    Bouton { objectName: "termine"; visible: f.classement; text: "Terminé"; plein: true; onClicked: f.classement = false }
-                    Bouton { objectName: "reclasser"; visible: !f.classement && !f.confirme; enabled: !bande.seule; text: "Reclasser"; onClicked: { f.replierOptions(); f.classement = true } }
-                    Bouton { objectName: "deconnexion"; visible: !f.classement && !f.confirme; enabled: !bande.ailleurs; text: "Se déconnecter"; aide: "Pour changer de compte"; onClicked: f.confirme = true }
-                    Bouton { objectName: "supprimer"; visible: !f.classement && !f.confirme; enabled: !bande.seule; text: "Supprimer"; encre: Theme.negatif; onClicked: f.retirer(f.options) }
-                    Bouton { visible: f.confirme; text: "Annuler"; encre: Theme.texteDoux; onClicked: f.confirme = false }
-                    Bouton { objectName: "deconnecter"; visible: f.confirme; text: "Déconnecter"; plein: true; onClicked: f.deconnecter(f.options) }
+                    Champ {
+                        id: nomCompte
+                        visible: f.compte; Layout.preferredWidth: 220; maximumLength: 24; placeholderText: qsTr("Son nom, par exemple Travail")
+                        onVisibleChanged: if (visible) { clear(); forceActiveFocus() }
+                        onAccepted: { const b = bande.ia; f.replierOptions(); f.inscrire(Ias.nouveauCompte(b.base ?? b.cle, text)) }
+                    }
+                    Bouton { visible: f.compte; text: qsTr("Annuler"); encre: Theme.texteDoux; onClicked: f.compte = false }
+                    Bouton { visible: f.compte; text: qsTr("Ajouter"); plein: true; onClicked: nomCompte.accepted() }
+                    Bouton { objectName: "compte"; visible: bande.simple && !bande.ia?.ajoute; text: qsTr("Autre compte"); aide: qsTr("Un deuxième onglet, avec sa propre connexion"); onClicked: f.compte = true }
+                    Bouton { objectName: "termine"; visible: f.classement; text: qsTr("Terminé"); plein: true; onClicked: f.classement = false }
+                    Bouton { objectName: "reclasser"; visible: bande.simple; enabled: !bande.seule; text: qsTr("Reclasser"); onClicked: { f.replierOptions(); f.classement = true } }
+                    Bouton { objectName: "deconnexion"; visible: bande.simple; enabled: !bande.ailleurs; text: qsTr("Se déconnecter"); aide: qsTr("Pour changer de compte"); onClicked: f.confirme = true }
+                    Bouton { objectName: "supprimer"; visible: bande.simple; enabled: !bande.seule; text: qsTr("Supprimer"); encre: Theme.negatif; onClicked: f.retirer(f.options) }
+                    Bouton { visible: f.confirme; text: qsTr("Annuler"); encre: Theme.texteDoux; onClicked: f.confirme = false }
+                    Bouton { objectName: "deconnecter"; visible: f.confirme; text: qsTr("Déconnecter"); plein: true; onClicked: f.deconnecter(f.options) }
                 }
             }
             Rectangle {
@@ -500,6 +616,21 @@ Window {
                     onRepondu: (id, option) => Agents.repondre(id, option)
                 }
             }
+            Rectangle {
+                objectName: "avis"
+                property string text: f.avis?.texte ?? "" // lu par les essais
+                Layout.fillWidth: true
+                visible: !!f.avis
+                implicitHeight: Math.max(48, texteAvis.implicitHeight + 20); radius: 16
+                color: Theme.sombre ? Qt.alpha(Theme.relief, 0.65) : Qt.alpha(Theme.surface, 0.95)
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 14; rightMargin: 8 }
+                    Text { id: texteAvis; Layout.fillWidth: true; wrapMode: Text.Wrap; text: f.avis?.texte ?? ""; textFormat: Text.PlainText; color: Theme.texte }
+                    Bouton { visible: !!f.avis?.chemin && Ile.lisible(f.avis.chemin); text: qsTr("Ouvrir"); plein: true; onClicked: { Ile.ouvrirFichier(f.avis.chemin); f.avis = null } }
+                    Bouton { visible: !!f.avis?.chemin; text: qsTr("Voir le dossier"); encre: Theme.accent; onClicked: { Ile.montrerFichier(f.avis.chemin); f.avis = null } }
+                    Bouton { text: "✕"; encre: Theme.texteDoux; aide: qsTr("Fermer"); onClicked: f.avis = null }
+                }
+            }
             Item {
                 Layout.fillWidth: true; Layout.fillHeight: true
                 Loader {
@@ -509,7 +640,7 @@ Window {
                     visible: f.onglet === "muse"
                     sourceComponent: PageWeb {
                         cle: "muse"; nom: "Muse"; adresse: Ile.adresseMuse
-                        domaines: ["muse.ai", "meta.ai", "meta.com", "facebook.com", "instagram.com"]
+                        domaines: [...Ias.trouver("muse").domaines, ...Ias.COMPTES]
                     }
                     onLoaded: item.site?.viser()
                 }
@@ -524,30 +655,32 @@ Window {
                         active: false
                         sourceComponent: PageWeb {
                             cle: "claude"; nom: "Claude"; couleur: "orange"; adresse: Ile.adresseClaude
-                            domaines: ["claude.ai", "claude.com", "anthropic.com", "accounts.google.com", "appleid.apple.com"]
+                            domaines: [...Ias.trouver("claude").domaines, ...Ias.COMPTES]
                         }
                         onLoaded: item.site?.viser()
                     }
                 }
                 Repeater {
                     id: sites
-                    model: Ias.CATALOGUE // tous, pour qu'ajouter un onglet ne recharge pas les autres sites
+                    model: modeleSites // tous, pour qu'ajouter un onglet ne recharge pas les autres sites
                     Loader {
                         id: l
-                        required property var modelData
+                        required property string cle
+                        readonly property var ia: (f.ajouts, Ias.trouver(cle))
                         anchors.fill: parent
-                        active: f.ouvertes.includes(modelData.cle)
-                        visible: f.onglet === modelData.cle && !f.dehors
+                        active: !!ia && f.ouvertes.includes(cle)
+                        visible: f.onglet === cle && !f.dehors
                         sourceComponent: PageWeb {
-                            cle: "ia-" + l.modelData.cle; nom: l.modelData.nom; couleur: l.modelData.couleur
-                            adresse: Ile.adresseAutre(l.modelData.url)
-                            domaines: [...l.modelData.domaines, ...Ias.COMPTES]
+                            cle: "ia-" + l.cle; nom: l.ia?.nom ?? ""; couleur: l.ia?.couleur ?? "bleue"
+                            adresse: Ile.adresseAutre(l.ia?.url ?? "")
+                            domaines: [...(l.ia?.domaines ?? []), ...Ias.COMPTES]
                         }
                         onLoaded: if (visible) item.site?.viser()
                         Connections {
                             target: l.item?.site ?? null
-                            function onAnnonce(t) { f.annoncer(t, l.modelData.cle) }
-                            function onVersNavigateur() { Qt.callLater(f.passerDehors, l.modelData.cle) }
+                            function onAnnonce(t) { f.annoncer(t, l.cle) }
+                            function onTelecharge(t, chemin) { f.aviser(t, chemin, l.cle) }
+                            function onVersNavigateur() { Qt.callLater(f.passerDehors, l.cle) }
                         }
                     }
                 }
@@ -561,8 +694,17 @@ Window {
                     id: pageAutres
                     anchors.fill: parent
                     visible: f.onglet === "autres"
-                    mesIas: f.mesIas
+                    mesIas: f.mesIas; ajouts: f.ajouts
                     onAjouter: cle => f.ajouter(cle)
+                    onCreer: (nom, adresse) => f.inscrire(Ias.nouveauSite(nom, adresse))
+                    onOublier: cle => f.oublier(cle)
+                }
+                PageQuestion {
+                    id: pageQuestion
+                    anchors.fill: parent
+                    visible: f.onglet === "question"
+                    possibles: f.mesIas.filter(c => !Ias.dehors(Ile.navigateur, c))
+                    onDemander: (texte, ias, envoyer) => f.demander(texte, ias, envoyer)
                 }
                 Connections {
                     target: Ile
@@ -589,9 +731,9 @@ Window {
                 }
                 Connections { target: pageMuse.item?.site ?? null; function onVersNavigateur() { Qt.callLater(f.passerDehors, "muse") } }
                 Connections { target: webClaude.item?.site ?? null; function onVersNavigateur() { Qt.callLater(f.passerDehors, "claude") } }
-                Connections { target: pageMuse.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "muse") } }
-                Connections { target: webClaude.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "claude") } }
-                PageReglages { anchors.fill: parent; visible: f.onglet === "reglages"; mesIas: f.mesIas; onRetirer: cle => f.retirer(cle) }
+                Connections { target: pageMuse.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "muse") } function onTelecharge(t, chemin) { f.aviser(t, chemin, "muse") } }
+                Connections { target: webClaude.item?.site ?? null; function onAnnonce(t) { f.annoncer(t, "claude") } function onTelecharge(t, chemin) { f.aviser(t, chemin, "claude") } }
+                PageReglages { anchors.fill: parent; visible: f.onglet === "reglages"; mesIas: f.mesIas; onRetirer: cle => f.retirer(cle); onZoomer: pas => f.zoomer(pas) }
             }
         }
 

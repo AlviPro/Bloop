@@ -1,5 +1,0 @@
-13cbed72efe72767425d35830308e31b10970304ecdab359fe7ba28b008a9549  Bloop-2.6.0-Windows-Installeur.exe
-1872cf029068402611be9e3d84c5d2334fabc03f16b28d772e7e790dddbc39ac  Bloop-2.6.0-Mac-arm64.dmg
-54dc30c43c0371952d85aedad35da4e1862db6268bfc806c157516adc46afe4a  Bloop-2.6.0-Mac-x64.dmg
-b39a0360b299a372beb0ecca2fd20e9d606bb989d4c57c218664274c657a85c5  Bloop-2.6.0-Linux-amd64.deb
-c9f75e6c44db276dd52b851de44d14e7e3da90bae1f4245a21adedfe3d8ea4d9  Bloop-2.6.0-Linux-x86_64.AppImage

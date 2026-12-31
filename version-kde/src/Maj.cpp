@@ -97,8 +97,10 @@ void Maj::lire(const QUrl &url, std::function<void(const QByteArray &)> suite)
     QNetworkReply *r = m_reseau.get(q);
     connect(r, &QNetworkReply::finished, this, [this, r, suite] {
         r->deleteLater();
+        if (r->error() == QNetworkReply::ContentNotFoundError)
+            return passer("erreur", tr("cette version n'est pas encore prête pour KDE"));
         if (r->error() != QNetworkReply::NoError)
-            return passer("erreur", "GitHub ne répond pas : vérifie ta connexion");
+            return passer("erreur", tr("GitHub ne répond pas : vérifie ta connexion"));
         suite(r->readAll());
     });
 }
@@ -112,12 +114,12 @@ void Maj::chercher(bool demande)
         m_etiquette = QJsonDocument::fromJson(json)["tag_name"].toString();
         static const QRegularExpression simple("^v\\d+\\.\\d+\\.\\d+$");
         if (!simple.match(m_etiquette).hasMatch())
-            return passer("erreur", "réponse inattendue de GitHub");
+            return passer("erreur", tr("réponse inattendue de GitHub"));
         // Cette version a son propre numéro : une publication qui ne la change pas ne fait rien recompiler.
         lire(adresse("/cmake", "https://raw.githubusercontent.com/AlviPro/Bloop/" + m_etiquette + "/version-kde/CMakeLists.txt"), [this, demande](const QByteArray &cmake) {
             const QString n = versionDe(cmake);
             if (n.isEmpty())
-                return passer("erreur", "réponse inattendue de GitHub");
+                return passer("erreur", tr("réponse inattendue de GitHub"));
             if (QVersionNumber::fromString(n) <= QVersionNumber::fromString(version()))
                 return passer("ajour");
             m_nouvelle = n;
@@ -126,18 +128,21 @@ void Maj::chercher(bool demande)
                 return preparer();
             passer("dispo");
             if (!demande)
-                emit annonce("Bloop " + n + " est disponible");
+                emit annonce(tr("Bloop %1 est disponible").arg(n));
         });
     });
 }
 
 void Maj::preparer()
 {
-    for (const char *outil : {"cmake", "g++", "make", "tar"})
+    for (const char *outil : {"cmake", "g++", "make", "tar", "openssl"})
         if (QStandardPaths::findExecutable(outil).isEmpty())
-            return passer("erreur", QString("il manque l'outil « %1 »").arg(outil));
+            return passer("erreur", tr("il manque l'outil « %1 »").arg(outil));
     passer("prepare");
-    lire(adresse("/archive", "https://codeload.github.com/AlviPro/Bloop/tar.gz/refs/tags/" + m_etiquette), [this](const QByteArray &a) { compiler(a); });
+    const QString base = "https://github.com/AlviPro/Bloop/releases/download/" + m_etiquette + "/bloop-kde.tar.gz";
+    lire(adresse("/signature", base + ".sig"), [this, base](const QByteArray &signature) {
+        lire(adresse("/archive", base), [this, signature](const QByteArray &a) { compiler(a, signature); });
+    });
 }
 
 void Maj::lancer(const QString &programme, const QStringList &arguments, std::function<void()> suite, const QString &sinon)
@@ -168,26 +173,35 @@ void Maj::lancer(const QString &programme, const QStringList &arguments, std::fu
     m_processus->start("nice", QStringList{"-n", "19", programme} + arguments);
 }
 
-void Maj::compiler(const QByteArray &archive)
+void Maj::compiler(const QByteArray &archive, const QByteArray &signature)
 {
     QDir(m_dossier).removeRecursively();
     QDir().mkpath(m_dossier + "/source");
-    QSaveFile f(m_dossier + "/source.tar.gz");
-    if (!f.open(QIODevice::WriteOnly) || f.write(archive) != archive.size() || !f.commit())
-        return passer("erreur", "pas assez de place sur le disque");
-    const QString source = m_dossier + "/source/version-kde", build = m_dossier + "/build", rate = "la compilation a échoué, ta version actuelle est gardée";
+    QFile cle(essai() ? qEnvironmentVariable("BLOOP_MAJ_CLE") : QString(":/donnees/cle-publique.pem"));
+    if (!cle.open(QIODevice::ReadOnly))
+        return passer("erreur", tr("la signature n'a pas pu être vérifiée"));
+    const auto ecrire = [this](const QString &nom, const QByteArray &contenu) {
+        QSaveFile f(m_dossier + nom);
+        return f.open(QIODevice::WriteOnly) && f.write(contenu) == contenu.size() && f.commit();
+    };
+    if (!ecrire("/source.tar.gz", archive) || !ecrire("/source.sig", signature) || !ecrire("/cle.pem", cle.readAll()))
+        return passer("erreur", tr("pas assez de place sur le disque"));
+    const QString source = m_dossier + "/source/version-kde", build = m_dossier + "/build", rate = tr("la compilation a échoué, ta version actuelle est gardée");
+    // Rien n'est ouvert ni compilé sans la signature de la clé du projet, qui n'est pas sur GitHub.
+    lancer("openssl", {"pkeyutl", "-verify", "-pubin", "-inkey", m_dossier + "/cle.pem", "-rawin", "-in", m_dossier + "/source.tar.gz", "-sigfile", m_dossier + "/source.sig"}, [=, this] {
     lancer("tar", {"-xzf", m_dossier + "/source.tar.gz", "-C", m_dossier + "/source", "--strip-components=1", "--wildcards", "*/version-kde/*"}, [=, this] {
         QFile c(source + "/CMakeLists.txt");
         if (!c.open(QIODevice::ReadOnly) || versionDe(c.readAll()) != m_nouvelle)
-            return passer("erreur", "le code reçu n'est pas celui annoncé");
+            return passer("erreur", tr("le code reçu n'est pas celui annoncé"));
         lancer("cmake", {"-S", source, "-B", build, "-DCMAKE_BUILD_TYPE=Release", "-DCMAKE_INSTALL_PREFIX=" + m_prefixe}, [=, this] {
             lancer("cmake", {"--build", build, "--parallel", "2"}, [=, this] {
                 lancer("cmake", {"--install", build}, [=, this] {
-                    lancer(m_dossier + "/pret" + m_prefixe + "/bin/bloop", {"--help"}, [this] { installer(); }, "la nouvelle version ne démarre pas, l'actuelle est gardée");
+                    lancer(m_dossier + "/pret" + m_prefixe + "/bin/bloop", {"--help"}, [this] { installer(); }, tr("la nouvelle version ne démarre pas, l'actuelle est gardée"));
                 }, rate);
             }, rate);
         }, rate);
-    }, "le téléchargement est incomplet");
+    }, tr("le téléchargement est incomplet"));
+    }, tr("la signature de cette version n'est pas valable : rien n'a été installé"));
 }
 
 // Chaque fichier est copié à côté de l'ancien, puis le remplace d'un coup : une coupure ne laisse jamais un programme incomplet.
@@ -205,20 +219,20 @@ void Maj::installer()
         QFile::remove(f + ".nouveau");
         if ((QFile::exists(f) && !QFile::copy(f, avant + '/' + QFileInfo(f).fileName())) || !QFile::copy(pret + f, f + ".nouveau")) {
             nettoyer();
-            return passer("erreur", "pas assez de place sur le disque");
+            return passer("erreur", tr("pas assez de place sur le disque"));
         }
     }
     for (const QString &f : fichiers)
         if (std::rename(QFile::encodeName(f + ".nouveau").constData(), QFile::encodeName(f).constData()) != 0) {
             nettoyer();
-            return passer("erreur", "les fichiers n'ont pas pu être remplacés");
+            return passer("erreur", tr("les fichiers n'ont pas pu être remplacés"));
         }
     QDir(m_dossier).removeRecursively();
     QSettings("bloop", "bloop").remove("maj/ratee");
     if (!essai())
         QProcess::startDetached("kbuildsycoca6", {});
     passer("prete");
-    emit annonce("Bloop " + m_nouvelle + " est prête");
+    emit annonce(tr("Bloop %1 est prête").arg(m_nouvelle));
 }
 
 void Maj::redemarrer()

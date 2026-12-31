@@ -3,6 +3,8 @@
 #include <KWindowEffects>
 #include <QClipboard>
 #include <QCoreApplication>
+#include <QDBusConnection>
+#include <QDBusMessage>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
@@ -204,6 +206,50 @@ void Ile::setPlace(const QPointF &p)
 }
 
 QString Ile::pressePapiers() const { return QGuiApplication::clipboard()->text().trimmed(); }
+
+QString Ile::selection() const
+{
+    const QString s = QGuiApplication::clipboard()->text(QClipboard::Selection).trimmed();
+    return (s.isEmpty() ? pressePapiers() : s).left(20000);
+}
+
+void Ile::copier(const QString &texte) { QGuiApplication::clipboard()->setText(texte); }
+
+// Seuls les documents s'ouvrent d'un clic : ni programme, ni script.
+bool Ile::lisible(const QString &chemin) const
+{
+    static const QRegularExpression doux("\\.(pdf|png|jpe?g|gif|webp|txt|md|csv|json|docx|xlsx|pptx|odt|ods|odp|mp3|wav|mp4|webm|zip)$", QRegularExpression::CaseInsensitiveOption);
+    return doux.match(chemin).hasMatch();
+}
+
+void Ile::ouvrirFichier(const QString &chemin)
+{
+    if (lisible(chemin) && QFileInfo(chemin).isFile())
+        QDesktopServices::openUrl(QUrl::fromLocalFile(chemin));
+}
+
+void Ile::montrerFichier(const QString &chemin)
+{
+    QDBusMessage m = QDBusMessage::createMethodCall("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", "ShowItems");
+    m << QStringList{QUrl::fromLocalFile(chemin).toString()} << QString();
+    QDBusConnection::sessionBus().send(m);
+}
+
+QVariantMap Ile::options() const
+{
+    const QSettings r("bloop", "bloop");
+    const double zoom = r.value("options/zoom", 1).toDouble();
+    return {{"taille", r.value("options/taille", "normale").toString()}, {"zoom", zoom >= 0.5 && zoom <= 2 ? zoom : 1.}, {"epingle", r.value("options/epingle", false).toBool()},
+            {"langue", r.value("options/langue", "auto").toString()}, {"persos", r.value("options/persos", "[]").toString()}};
+}
+
+void Ile::regler(const QString &nom, const QVariant &valeur)
+{
+    QSettings r("bloop", "bloop");
+    r.setValue("options/" + nom, valeur);
+    r.sync();
+    emit optionsChange();
+}
 
 // Commande du navigateur par défaut, s'il sait ouvrir une fenêtre sans onglets (famille Chromium).
 static QStringList commandeFenetre()

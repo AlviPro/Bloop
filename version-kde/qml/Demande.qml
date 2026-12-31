@@ -18,10 +18,10 @@ ColumnLayout {
 
     function traduire(o) {
         switch (o.genre) {
-        case "allow_once": return "Autoriser"
-        case "allow_always": return "Toujours autoriser"
-        case "reject_once": return "Refuser"
-        case "reject_always": return "Toujours refuser"
+        case "allow_once": return qsTr("Autoriser")
+        case "allow_always": return qsTr("Toujours autoriser")
+        case "reject_once": return qsTr("Refuser")
+        case "reject_always": return qsTr("Toujours refuser")
         }
         return o.nom
     }
@@ -77,7 +77,7 @@ ColumnLayout {
             }
         }
         Bouton {
-            text: "Voir dans le terminal"
+            text: qsTr("Voir dans le terminal")
             encre: Theme.texteDoux
             enabled: c.arme
             onClicked: c.repondu(c.cle, "terminal")

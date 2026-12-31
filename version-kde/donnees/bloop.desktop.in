@@ -2,8 +2,10 @@
 [Desktop Entry]
 Type=Application
 Name=Bloop
-GenericName=Compagnon IA
-Comment=Parle à Muse et garde un œil sur tes agents
+GenericName=AI companion
+GenericName[fr]=Compagnon IA
+Comment=Your AIs in a small island on your screen
+Comment[fr]=Parle à Muse et garde un œil sur tes agents
 Exec=@CMAKE_INSTALL_PREFIX@/bin/bloop
 Icon=bloop
 Terminal=false
@@ -12,5 +14,6 @@ Keywords=IA;Muse;Claude;agent;
 Actions=Basculer;
 
 [Desktop Action Basculer]
-Name=Afficher ou masquer
+Name=Show or hide
+Name[fr]=Afficher ou masquer
 Exec=@CMAKE_INSTALL_PREFIX@/bin/bloop basculer

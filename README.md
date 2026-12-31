@@ -1,5 +1,7 @@
 # Bloop
 
+[English](README.en.md)
+
 Tes IA dans une petite île en haut de l'écran, sur **Windows, Mac et Linux**.
 
 Créé par [AlviPro](https://github.com/AlviPro).
@@ -36,7 +38,15 @@ ChatGPT, Claude, Copilot, Duck.ai, Gemini, Grok, HuggingChat, Kimi, Lumo, Meta A
 - **Ouvrir** : passe la souris sur la languette en haut de l'écran, puis clique. L'icône de la barre système fonctionne aussi.
 - **Déplacer** : survole la barre, puis fais glisser la pastille où tu veux, même sur un autre écran. Bloop retient sa place ; ⚙ › *Remettre en haut* la ramène.
   Contre le bord gauche ou droit de l'écran, la barre et la pastille passent toutes seules à la verticale.
-- **Fermer** : Échap, ou un clic ailleurs.
+- **Fermer** : Échap, ou un clic ailleurs. Dans un site, Échap lui est d'abord destiné : appuie deux fois. La punaise garde l'île ouverte.
+- **Raccourcis** : `Ctrl + Alt + B` ouvre ou ferme Bloop, `Ctrl + Alt + J` pose une question sur le texte copié (sous Linux, sur le texte sélectionné). ⚙ permet de les changer.
+  Linux sous Wayland peut les bloquer : crée alors un raccourci du système vers la commande `ondine-bureau --basculer`.
+- **Poser une question à plusieurs IA** : ✎, écris-la, coche jusqu'à trois IA. Bloop l'écrit dans chaque site, puis l'envoie si tu le veux.
+  Il faut être connecté à ces IA. Si un site change et que Bloop n'y trouve plus le champ, la question est copiée : colle-la.
+- **Taille** : ⚙ › *Taille de l'île* ; le texte des sites grossit avec `Ctrl` et `+`.
+- **Fichiers** : tire-en un sur la barre, l'île s'ouvre et tu le déposes dans le site.
+- **Un autre site** : en bas de *Autres IA*, donne son nom et son adresse `https://`. **Un deuxième compte** : clic droit sur une goutte › *Autre compte*.
+- **Langue** : français ou anglais, selon ton ordinateur ou au choix dans ⚙.
 - **Ajouter une IA** : onglet *Autres IA*, touche une goutte, puis *Valider*. Un nouvel onglet apparaît, à sa couleur.
 - **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet.
 - **Reclasser les onglets** : garde le clic gauche appuyé sur une goutte, puis fais-la glisser.
@@ -61,7 +71,8 @@ et ne contacte aucun site avant ton choix. En dehors des sites que tu ouvres, el
 pour ses mises à jour : comme pour toute visite, GitHub voit ton adresse IP. Tu peux couper cette recherche dans ⚙. Réglages et connexions restent sur ton ordinateur :
 `%APPDATA%\Bloop` (Windows), `~/Library/Application Support/Bloop` (Mac), `~/.config/Bloop` (Linux),
 ou le dossier `Ondine` au même endroit si tu utilisais déjà l'application sous ce nom.
-Micro, caméra, position et notifications demandent ton accord.
+Micro, caméra, position et notifications demandent ton accord, que ⚙ permet de retirer. Pour corriger l'orthographe sous Windows et Linux,
+le moteur Chromium télécharge ses dictionnaires auprès de Google ; ton texte n'est pas envoyé.
 
 ## Développer
 
@@ -73,15 +84,17 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
     npm run installeurs
 
 - `src/principal.js` : fenêtre, sites, autorisations, réglages
-- `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre, avec une couleur de la palette (`TEINTES`, dans `interface.js`)
+- `version-kde/qml/Catalogue.js` : liste des IA et palette, communes aux deux versions ; ajoute une ligne pour en proposer une autre
+- `version-kde/qml/Saisie.js` : écrit une question dans un site ; `version-kde/donnees/anglais.js` : traduction. Communs eux aussi
 - `src/maj.js` : mises à jour, à partir des *Releases*
 - `src/interface/` : ce qui est dessiné dans l'île
-- `essais/essai.js` : essais de bout en bout, avec un profil jetable
+- `essais/` : essais de bout en bout, avec un profil jetable ; `node essais/textes.js` liste les textes sans traduction
 - `version-kde/` : la version d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
 
 Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
 à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.4.1`, ce qui publie aussi la version
 dans les *Releases* et met à jour les liens de téléchargement de cette page.
+La version KDE est signée à part, avec une clé gardée hors de GitHub : `outils/signer-kde.sh v2.7.0`.
 Pense à mettre l'adresse de ton dépôt dans `homepage` (`package.json`).
 
 ## Origine

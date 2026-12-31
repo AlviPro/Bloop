@@ -23,7 +23,7 @@ function creer ({ mode, version, outil, lireDerniere, ouvrirPage, auto, permis, 
     Object.assign(etat, { etape }, plus)
     if ((etape === 'prete' || etape === 'dispo') && annoncee !== etat.nouvelle) {
       annoncee = etat.nouvelle
-      annoncer(etape === 'prete' ? `Bloop ${etat.nouvelle} est prête` : `Bloop ${etat.nouvelle} est disponible`)
+      annoncer(etape === 'prete' ? 'Bloop %1 est prête' : 'Bloop %1 est disponible', etat.nouvelle)
     }
     change()
   }

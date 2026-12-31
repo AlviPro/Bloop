@@ -1,7 +1,7 @@
 // Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
 // Essais de bout en bout, avec un profil jetable et une page locale à la place des sites.
-//   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless)
+//   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless --no-sandbox --screen-info={1440x900})
 //   ONDINE_CAPTURES=dossier npm test  enregistre aussi des images de l'interface
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path')
 const { app, ipcMain, screen } = require('electron')
@@ -11,9 +11,16 @@ const CAP = process.env.ONDINE_CAPTURES
 const pause = ms => new Promise(ok => setTimeout(ok, ms))
 let rates = 0
 const ok = (nom, vrai, vu = '') => { rates += !vrai; console.log((vrai ? 'ok    ' : 'ÉCHEC ') + nom + (vrai ? '' : ' → ' + JSON.stringify(vu))) }
-const serveur = http.createServer((q, r) => { r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end('<title>Local</title><body style="font:18px sans-serif;padding:40px">Page d’essai</body>') })
+const PAGE = `<title>Local</title><body style="font:18px sans-serif;padding:40px">Page d’essai<div id="fil"></div>
+<form onsubmit="fil.textContent += '[' + t.value + ']'; t.value = ''; return false"><textarea id="t" style="width:300px;height:60px"></textarea><button type="submit" aria-label="Envoyer">↑</button></form>`
+const repondeur = (q, r) => {
+  if (q.url === '/coupe') { r.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Content-Length': 99999 }); r.write('debut'); return setTimeout(() => r.destroy(), 200) }
+  if (q.url === '/rapport.pdf') { r.setHeader('Content-Disposition', 'attachment'); return r.end('%PDF') }
+  r.setHeader('Content-Type', 'text/html; charset=utf-8'); r.end(PAGE)
+}
+const serveur = http.createServer(repondeur)
 const fin = code => { serveur.close(); app.exit(code) }
-setTimeout(() => { console.log('ÉCHEC délai dépassé'); fin(1) }, 60000)
+setTimeout(() => { console.log('ÉCHEC délai dépassé'); fin(1) }, 110000)
 
 serveur.listen(0, '127.0.0.1', async () => {
   process.env.ONDINE_ADRESSE_ESSAI = `http://127.0.0.1:${serveur.address().port}/`
@@ -67,7 +74,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     await clic('#valider'); await pret('perplexity')
     ok("l'IA validée a son onglet, ouvert et à la suite", await onglets() === 'claude,chatgpt,mistral,perplexity,autres' && o.etat.onglet === 'perplexity', await onglets())
     ok("l'ajout est enregistré", JSON.parse(fs.readFileSync(path.join(T, 'Bloop', 'reglages.json'))).ias.join() === 'claude,chatgpt,mistral,perplexity')
-    const { CATALOGUE } = require('../src/catalogue')
+    const { CATALOGUE } = require('../version-kde/qml/Catalogue.js')
     ok('chaque IA a sa couleur, présente dans la palette', new Set(CATALOGUE.map(i => i.couleur)).size === 16 && await ui(`${JSON.stringify(CATALOGUE.map(i => i.couleur))}.every(c => TEINTES[c] && c !== 'verte')`))
     ok('la goutte de ChatGPT est grise', CATALOGUE.find(i => i.cle === 'chatgpt').couleur === 'grise')
     await photo('3-onglet-ajoute')
@@ -156,6 +163,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     serveur.closeAllConnections(); await new Promise(r => serveur.close(r))
     o.actions.recharger(); await attendre(() => o.vues.get('muse')?.panne); await pause(200)
     ok('site injoignable : message et bouton', (await texte()).includes('Muse ne répond pas')); await photo('8-panne')
+    const relance = http.createServer(repondeur); await new Promise(r => relance.listen(new URL(process.env.ONDINE_ADRESSE_ESSAI).port, '127.0.0.1', r)) // le site revient
     o.actions.fermer(); await pause(300)
     ok("l'île se replie en languette", o.etat.forme === 'languette')
     const r = await ui("(() => { const i = document.getElementById('ile'), r = i.getBoundingClientRect(), s = getComputedStyle(i); return { x: r.x, y: r.y, l: r.width, h: r.height, rayon: s.borderRadius, fenetre: innerWidth } })()")
@@ -231,6 +239,7 @@ serveur.listen(0, '127.0.0.1', async () => {
     o.actions.ouvrir(); await pause(300)
     await clic('[title=Réglages]'); await photo('12-reglages-place'); await bouton('Remettre en haut')
     ok('« Remettre en haut » la ramène', enregistree().x === 0.5 && enregistree().y === 0 && !(await texte()).includes('Remettre en haut'), enregistree())
+    await require('./nouveautes')({ o, w, ui, texte, clic, bouton, onglets, site, pret, photo, ok, pause, attendre, T, serveurs: base => `http://127.0.0.1:${relance.address().port}${base}` })
     // Mises à jour, avec un faux outil : rien n'est téléchargé
     const faux = new (require('events'))(); let installe = 0, cherche = 0, telecharge = 0
     Object.assign(faux, { checkForUpdates: async () => { cherche++ }, downloadUpdate: async () => { telecharge++ }, quitAndInstall: () => { installe++ } })

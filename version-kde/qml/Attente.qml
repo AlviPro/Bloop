@@ -14,7 +14,7 @@ Rectangle {
         anchors.centerIn: parent
         spacing: 14
         Goutte { anchors.horizontalCenter: parent.horizontalCenter; width: 92; height: 92; couleur: a.couleur; humeur: "pense" }
-        Text { anchors.horizontalCenter: parent.horizontalCenter; text: a.nom + " s'ouvre…"; color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold }
+        Text { anchors.horizontalCenter: parent.horizontalCenter; text: qsTr("%1 s'ouvre…").arg(a.nom); color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold }
         Rectangle {
             anchors.horizontalCenter: parent.horizontalCenter
             width: 200; height: 5; radius: 2.5; color: Qt.alpha(Theme.texte, 0.12)

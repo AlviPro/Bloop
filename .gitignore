@@ -1,14 +1,4 @@
 node_modules/
-# Seuls les installeurs finis sont suivis, avec Git LFS (voir .gitattributes).
-installeurs/*
-!installeurs/LISEZMOI.md
-!installeurs/SHA256SUMS.txt
-!installeurs/Ondine-*.exe
-!installeurs/Ondine-*.dmg
-!installeurs/Ondine-*.deb
-!installeurs/Ondine-*.AppImage
+# Les installeurs sont dans les Releases, pas dans le dépôt.
+installeurs/
 version-kde/build/
-!installeurs/Bloop-*.exe
-!installeurs/Bloop-*.dmg
-!installeurs/Bloop-*.deb
-!installeurs/Bloop-*.AppImage

@@ -22,6 +22,8 @@ class Ile : public QObject
     Q_PROPERTY(QUrl adresseClaude READ adresseClaude CONSTANT)
     // Place de l'île : proportion de la largeur et de la hauteur libres, (0.5, 0) = en haut au milieu.
     Q_PROPERTY(QPointF place READ place WRITE setPlace NOTIFY placeChange)
+    // Réglages simples : taille, zoom, epingle, langue, persos (sites et comptes ajoutés, en JSON).
+    Q_PROPERTY(QVariantMap options READ options NOTIFY optionsChange)
     Q_PROPERTY(QScreen *ecran MEMBER m_ecran NOTIFY ecranChange)
 public:
     using QObject::QObject;
@@ -41,6 +43,13 @@ public:
     Q_INVOKABLE void setDehors(const QString &site, bool oui);
     Q_INVOKABLE void ouvrirFenetre(const QUrl &adresse);
     Q_INVOKABLE QString pressePapiers() const;
+    Q_INVOKABLE QString selection() const; // texte sélectionné dans une autre application, sinon le dernier copié
+    Q_INVOKABLE void copier(const QString &texte);
+    Q_INVOKABLE bool lisible(const QString &chemin) const;
+    Q_INVOKABLE void ouvrirFichier(const QString &chemin);
+    Q_INVOKABLE void montrerFichier(const QString &chemin);
+    QVariantMap options() const;
+    Q_INVOKABLE void regler(const QString &nom, const QVariant &valeur);
     QUrl adresseMuse() const;
     QUrl adresseClaude() const;
     QPointF place() const;
@@ -53,6 +62,9 @@ signals:
     void placeChange();
     void dehorsChange();
     void iasChange();
+    void optionsChange();
+    void demandeQuestion();
+    void essaiAction(const QString &nom, const QVariantList &valeurs);
     void demandeOuverture(const QString &page);
     void demandeFermeture();
     void demandeBascule();

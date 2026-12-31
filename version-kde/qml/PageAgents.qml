@@ -36,7 +36,7 @@ Item {
                     Layout.fillWidth: true
                     Text { Layout.fillWidth: true; text: s.projet || s.dossier; textFormat: Text.PlainText; color: Theme.texte; font.weight: Font.DemiBold; elide: Text.ElideRight }
                     Text {
-                        text: ({ travaille: "Travaille", attend: "T'attend", fini: "Terminé" })[s.etat] ?? "Au repos"
+                        text: ({ travaille: qsTr("Travaille"), attend: qsTr("T'attend"), fini: qsTr("Terminé") })[s.etat] ?? qsTr("Au repos")
                         color: s.teinte; font.pointSize: 9; font.weight: Font.DemiBold
                     }
                 }
@@ -52,18 +52,18 @@ Item {
         Goutte { Layout.alignment: Qt.AlignHCenter; implicitWidth: 92; implicitHeight: 92; couleur: "orange"; humeur: "dort" }
         Text {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap
-            text: "Aucune session en cours"; color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold
+            text: qsTr("Aucune session en cours"); color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold
         }
         Text {
             Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Theme.texteDoux
             text: Integrations.claude
-                ? "Lance Claude Code dans un terminal : la session apparaîtra ici."
-                : "Active le suivi pour voir ici tes sessions Claude Code et leur répondre sans changer de fenêtre."
+                ? qsTr("Lance Claude Code dans un terminal : la session apparaîtra ici.")
+                : qsTr("Active le suivi pour voir ici tes sessions Claude Code et leur répondre sans changer de fenêtre.")
         }
         Bouton {
             Layout.alignment: Qt.AlignHCenter; plein: true
             visible: !Integrations.claude
-            text: "Activer le suivi"
+            text: qsTr("Activer le suivi")
             onClicked: versReglages()
         }
     }

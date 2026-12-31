@@ -4,6 +4,7 @@ import QtQuick.Dialogs
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtWebEngine
+import "Saisie.js" as Saisie
 
 // Un site d'IA, affiché avec le profil fourni par PageWeb.
 Item {
@@ -16,6 +17,17 @@ Item {
     required property var domaines // seuls domaines autorisés dans l'île
     signal annonce(string texte)
     signal versNavigateur()
+    signal telecharge(string texte, string chemin)
+    readonly property real zoom: Ile.options.zoom
+    onZoomChanged: principale.zoomFactor = zoom
+    readonly property bool chargee: pret && !principale.loading && !panne
+    // Écrit une question dans la page ; suite(vrai) si un champ de discussion était prêt.
+    function deposer(texte, envoyer, suite) { principale.runJavaScript(Saisie.code(texte, envoyer), r => suite(r === "ok")) }
+    // Vrai si la page peut être fermée sans rien perdre : ni texte commencé, ni son, ni fenêtre de connexion.
+    function siLibre(suite) {
+        if (annexe.visible || principale.recentlyAudible || principale.loading) return
+        principale.runJavaScript(Saisie.BROUILLON, r => { if (r === false) suite() })
+    }
     // Pages où l'on se connecte : claude.ai/login, auth.meta.com…
     readonly property bool connexion: (cle === "muse" || cle === "claude"
         ? /^https:\/\/(claude\.ai\/(login|magic-link)|auth\.|accountscenter\.|(www\.)?facebook\.com\/login)/
@@ -57,8 +69,11 @@ if (!m) return false
         target: page.profil
         function onPresentNotification(n) { page.annonce(page.nom + " · " + (n.title || n.message)); n.show() }
         function onDownloadRequested(d) {
+            d.stateChanged.connect(() => {
+                if (d.state === WebEngineDownloadRequest.DownloadCompleted) page.telecharge(qsTr("Téléchargé · %1").arg(d.downloadFileName), d.downloadDirectory + "/" + d.downloadFileName)
+                else if (d.state === WebEngineDownloadRequest.DownloadInterrupted) page.telecharge(qsTr("Le téléchargement de %1 n'a pas abouti").arg(d.downloadFileName), "")
+            })
             d.accept()
-            page.annonce("Téléchargement · " + d.downloadFileName)
         }
     }
 
@@ -81,7 +96,7 @@ if (!m) return false
                 Ile.ouvrirLien(r.requestedUrl.toString())
             }
         }
-        onRenderProcessTerminated: (etat, code) => { if (etat !== WebEngineView.NormalTerminationStatus) page.panne = "La page s'est arrêtée." }
+        onRenderProcessTerminated: (etat, code) => { if (etat !== WebEngineView.NormalTerminationStatus) page.panne = qsTr("La page s'est arrêtée.") }
     }
 
     Item {
@@ -96,10 +111,12 @@ if (!m) return false
             anchors { fill: parent; bottomMargin: aide.visible ? aide.height : 0 }
             visible: !annexe.visible
             url: page.adresse
+            zoomFactor: page.zoom
             onLoadingChanged: i => {
+                if (i.status === WebEngineView.LoadSucceededStatus) zoomFactor = page.zoom // chaque site a son zoom dans le moteur
                 // Une erreur HTTP a sa propre page (contrôle anti-robot de claude.ai, par exemple) : on la laisse s'afficher.
                 if (i.status === WebEngineView.LoadFailedStatus && i.errorCode !== 3 && i.errorDomain !== WebEngineView.HttpStatusCodeDomain)
-                    page.panne = i.errorString || page.nom + " est injoignable."
+                    page.panne = i.errorString || qsTr("%1 est injoignable.").arg(page.nom)
             }
         }
         Rectangle {
@@ -110,8 +127,8 @@ if (!m) return false
                 text: annexe.url.toString().replace(/^https?:\/\/([^\/]+).*/, "$1"); textFormat: Text.PlainText
                 color: Theme.texteDoux; elide: Text.ElideRight
             }
-            Bouton { id: ailleurs; anchors { right: retour.left; verticalCenter: parent.verticalCenter } text: "Passer par le navigateur"; encre: Theme.accent; onClicked: page.versNavigateur() }
-            Bouton { id: retour; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: "Revenir à " + page.nom; onClicked: annexe.visible = false }
+            Bouton { id: ailleurs; anchors { right: retour.left; verticalCenter: parent.verticalCenter } text: qsTr("Passer par le navigateur"); encre: Theme.accent; onClicked: page.versNavigateur() }
+            Bouton { id: retour; anchors { right: parent.right; verticalCenter: parent.verticalCenter } text: qsTr("Revenir à %1").arg(page.nom); onClicked: annexe.visible = false }
         }
         Vue {
             id: annexe
@@ -132,14 +149,14 @@ if (!m) return false
                 Text {
                     Layout.fillWidth: true; wrapMode: Text.Wrap; color: Theme.texte; font.pointSize: 9.5
                     text: page.cle === "claude"
-                        ? "Saisis ton e-mail ci-dessus (l'adresse Gmail si tu utilises Google), puis ouvre l'e-mail reçu dans ton navigateur. Copie le lien, ou le code qu'il affiche, et colle-le ici."
-                        : "Un lien ou un code reçu dans ton navigateur ? Copie-le et colle-le ici (pour un code, clique d'abord dans son champ)."
-                          + (page.cle === "muse" ? "" : " Google refuse souvent les connexions depuis une app : dans ce cas, passe par le navigateur.")
+                        ? qsTr("Saisis ton e-mail ci-dessus (l'adresse Gmail si tu utilises Google), puis ouvre l'e-mail reçu dans ton navigateur. Copie le lien, ou le code qu'il affiche, et colle-le ici.")
+                        : qsTr("Un lien ou un code reçu dans ton navigateur ? Copie-le et colle-le ici (pour un code, clique d'abord dans son champ).")
+                          + (page.cle === "muse" ? "" : qsTr(" Google refuse souvent les connexions depuis une app : dans ce cas, passe par le navigateur."))
                 }
                 Flow {
                     Layout.fillWidth: true; spacing: 8
-                    Bouton { text: "Coller le lien ou le code"; plein: true; onClicked: page.coller() }
-                    Bouton { text: "Passer par le navigateur"; encre: Theme.accent; onClicked: page.versNavigateur() }
+                    Bouton { text: qsTr("Coller le lien ou le code"); plein: true; onClicked: page.coller() }
+                    Bouton { text: qsTr("Passer par le navigateur"); encre: Theme.accent; onClicked: page.versNavigateur() }
                 }
             }
         }
@@ -165,15 +182,15 @@ if (!m) return false
                 text: {
                     if (!page.permission) return ""
                     const P = WebEnginePermission.PermissionType
-                    const quoi = { [P.MediaAudioCapture]: "utiliser ton micro", [P.MediaVideoCapture]: "utiliser ta caméra",
-                                   [P.MediaAudioVideoCapture]: "utiliser ton micro et ta caméra", [P.Notifications]: "t'envoyer des notifications",
-                                   [P.Geolocation]: "connaître ta position", [P.ClipboardReadWrite]: "lire ton presse-papiers",
-                                   [P.DesktopVideoCapture]: "voir ton écran", [P.DesktopAudioVideoCapture]: "voir et écouter ton écran" }
-                    return page.permission.origin.toString().replace(/^https?:\/\/|\/$/g, "") + " veut " + (quoi[page.permission.permissionType] ?? "un accès supplémentaire")
+                    const quoi = { [P.MediaAudioCapture]: qsTr("%1 veut utiliser ton micro"), [P.MediaVideoCapture]: qsTr("%1 veut utiliser ta caméra"),
+                                   [P.MediaAudioVideoCapture]: qsTr("%1 veut utiliser ton micro et ta caméra"), [P.Notifications]: qsTr("%1 veut t'envoyer des notifications"),
+                                   [P.Geolocation]: qsTr("%1 veut connaître ta position"), [P.ClipboardReadWrite]: qsTr("%1 veut lire ton presse-papiers"),
+                                   [P.DesktopVideoCapture]: qsTr("%1 veut voir ton écran"), [P.DesktopAudioVideoCapture]: qsTr("%1 veut voir et écouter ton écran") }
+                    return (quoi[page.permission.permissionType] ?? qsTr("%1 veut un accès supplémentaire")).arg(page.permission.origin.toString().replace(/^https?:\/\/|\/$/g, ""))
                 }
             }
-            Bouton { text: "Refuser"; encre: Theme.negatif; onClicked: { page.permission.deny(); page.permission = null } }
-            Bouton { text: "Autoriser"; plein: true; onClicked: { page.permission.grant(); page.permission = null } }
+            Bouton { text: qsTr("Refuser"); encre: Theme.negatif; onClicked: { page.permission.deny(); page.permission = null } }
+            Bouton { text: qsTr("Autoriser"); plein: true; onClicked: { page.permission.grant(); page.permission = null } }
         }
     }
 
@@ -181,9 +198,9 @@ if (!m) return false
         anchors.centerIn: parent; width: parent.width - 60; spacing: 12
         visible: !!page.panne
         Goutte { Layout.alignment: Qt.AlignHCenter; implicitWidth: 92; implicitHeight: 92; couleur: page.couleur; humeur: "alerte" }
-        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: page.nom + " ne répond pas"; color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold }
+        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: qsTr("%1 ne répond pas").arg(page.nom); color: Theme.texte; font.pointSize: 14; font.weight: Font.DemiBold }
         Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; text: page.panne; textFormat: Text.PlainText; color: Theme.texteDoux }
-        Bouton { Layout.alignment: Qt.AlignHCenter; text: "Réessayer"; plein: true; onClicked: page.recharger() }
+        Bouton { Layout.alignment: Qt.AlignHCenter; text: qsTr("Réessayer"); plein: true; onClicked: page.recharger() }
     }
 
     FileDialog {

@@ -1,25 +1,45 @@
 // Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 'use strict'
-const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, ipcMain, nativeImage, net, screen, session, shell } = require('electron')
+const { app, BrowserWindow, WebContentsView, Menu, Tray, clipboard, globalShortcut, ipcMain, nativeImage, net, screen, session, shell } = require('electron')
 const fs = require('fs')
 const path = require('path')
-const { CATALOGUE, COMPTES } = require('./catalogue')
+const { CATALOGUE: PROPOSEES, COMPTES, completer, valide, nouveauSite, nouveauCompte } = require('../version-kde/qml/Catalogue.js')
+const { EN } = require('../version-kde/donnees/anglais.js')
+const saisie = require('../version-kde/qml/Saisie.js')
 const majs = require('./maj')
 
-const IA = Object.fromEntries(CATALOGUE.map(i => [i.cle, i]))
+let CATALOGUE, IA // les IA proposées, plus les sites et comptes ajoutés
 const ESSAI = app.isPackaged ? '' : process.env.ONDINE_ADRESSE_ESSAI || '' // remplace tous les sites pendant les essais
 const WINDOWS = process.platform === 'win32' || (ESSAI && process.env.ONDINE_ESSAI_WINDOWS === '1')
 const adresse = cle => ESSAI || IA[cle].url
 const SITES_MAX = 4 // sites gardés ouverts en même temps, pour ménager la mémoire
+const QUESTION_MAX = 3 // IA à qui poser la même question d'un coup
+const TAILLES = { normale: [640, 824], grande: [840, 944], geante: [1060, 1064] }
+const RACCOURCIS = { ouvrir: 'Control+Alt+B', question: 'Control+Alt+J' }
+const LISIBLES = /\.(pdf|png|jpe?g|gif|webp|txt|md|csv|json|docx|xlsx|pptx|odt|ods|odp|mp3|wav|mp4|webm|zip)$/i // le reste (programmes, scripts…) ne s'ouvre pas d'un clic
 const image = nom => path.join(__dirname, '..', 'ressources', nom)
 
-let maj, fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, glisse = false, priseCote = ''
+let maj, fen, plateau, guet, zone = null, permission = null, minuteurRepli, minuteurAnnonce, dernierClic = 0, dernierEchap = 0, menuOuvert = false, minuteurAvis, glisse = false, priseCote = ''
 const vues = new Map()       // cle -> { vue, pret, panne }
 const nettoyages = new Set() // IA dont la session est en train d'être effacée
 const annexes = new Set()    // fenêtres de connexion ouvertes par un site
 const EN_HAUT = { ecran: null, x: 0.5, y: 0 } // place de la barre : écran, puis proportion de la largeur et de la hauteur libres
-let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT, maj: true }
-const etat = { forme: 'languette', onglet: 'choix', annonce: '', annonceDe: null } // onglet : une IA, 'autres' (en ajouter une), 'reglages' ou 'choix'
+let reglages = { ias: [], dehors: {}, permissions: {}, place: EN_HAUT, maj: true, persos: [], taille: 'normale', zoom: 1, epingle: false, langue: 'auto', raccourcis: { ...RACCOURCIS } }
+// onglet : une IA, 'autres' (en ajouter une), 'question', 'reglages' ou 'choix'. avis : bandeau de l'île. rempli : texte repris dans la page « question ».
+const etat = { forme: 'languette', onglet: 'choix', annonce: '', annonceDe: null, avis: null, rempli: { n: 0, texte: '' }, pris: [] }
+const PAGES = ['autres', 'question', 'reglages', 'choix']
+function composer () {
+  CATALOGUE = [...PROPOSEES, ...reglages.persos.map(completer)]
+  IA = Object.fromEntries(CATALOGUE.map(i => [i.cle, i]))
+}
+composer()
+
+// ---- langue : le français est la langue d'origine, l'anglais vient de anglais.js
+function anglais () {
+  if (reglages.langue !== 'auto') return reglages.langue === 'en'
+  return !(ESSAI ? 'fr' : app.getPreferredSystemLanguages()[0] || app.getLocale()).toLowerCase().startsWith('fr')
+}
+const t = (s, ...valeurs) => valeurs.reduce((r, v, i) => r.replaceAll('%' + (i + 1), () => v), (anglais() && EN[s]) || s)
 
 // ---- réglages
 // L'application s'appelait Ondine jusqu'à la 2.4.1 : qui l'utilisait déjà garde son dossier, donc ses réglages et ses connexions.
@@ -33,14 +53,20 @@ const fichier = () => path.join(app.getPath('userData'), 'reglages.json')
 function lire () {
   try {
     const r = JSON.parse(fs.readFileSync(fichier(), 'utf8'))
-    reglages = { ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: dehorsLu(r.dehors), permissions: { ...r.permissions }, place: placeLue(r.place), maj: r.maj !== false }
+    const persos = (Array.isArray(r.persos) ? r.persos : []).filter(valide)
+    reglages.persos = persos
+    composer()
+    const garder = (nom, l) => l.includes(r[nom]) ? r[nom] : reglages[nom]
+    const touches = n => typeof r.raccourcis?.[n] === 'string' ? r.raccourcis[n] : RACCOURCIS[n]
+    reglages = { persos, taille: garder('taille', Object.keys(TAILLES)), zoom: zoomLu(r.zoom), epingle: r.epingle === true, langue: garder('langue', ['auto', 'fr', 'en']), raccourcis: { ouvrir: touches('ouvrir'), question: touches('question') }, ias: (Array.isArray(r.ias) ? r.ias : []).filter(c => Object.hasOwn(IA, c)), dehors: dehorsLu(r.dehors), permissions: { ...r.permissions }, place: placeLue(r.place), maj: r.maj !== false }
   } catch {} // premier démarrage, ou fichier illisible : on repose la question
 }
 // Avant la 2.2, un seul réglage valait pour toutes les IA autres que Muse et Claude.
 function dehorsLu (d) {
   const { autres, ...reste } = { ...d }
-  return autres ? { ...Object.fromEntries(CATALOGUE.filter(i => i.cle !== 'muse' && i.cle !== 'claude').map(i => [i.cle, true])), ...reste } : reste
+  return autres ? { ...Object.fromEntries(PROPOSEES.filter(i => i.cle !== 'muse' && i.cle !== 'claude').map(i => [i.cle, true])), ...reste } : reste
 }
+const zoomLu = z => Number.isFinite(z) ? Math.min(2, Math.max(0.5, Math.round(z * 10) / 10)) : 1
 const borner = n => Math.min(1, Math.max(0, n))
 const placeLue = p => Number.isFinite(p?.x) && Number.isFinite(p?.y) ? { ecran: p.ecran ?? null, x: borner(p.x), y: borner(p.y) } : EN_HAUT
 function ecrire () {
@@ -74,7 +100,7 @@ const tourner = t => cote() ? [t[1], t[0]] : t
 function place (forme) {
   const p = reglages.place
   const e = (screen.getAllDisplays().find(d => d.id === p.ecran) || screen.getPrimaryDisplay()).workArea // écran débranché : le principal
-  const [l, h] = { languette: tourner([BARRE[0], 8]), pastille: tourner(PASTILLE), panneau: [640, Math.min(824, e.height - 8)] }[forme]
+  const [l, h] = { languette: tourner([BARRE[0], 8]), pastille: tourner(PASTILLE), panneau: [TAILLES[reglages.taille][0], Math.min(TAILLES[reglages.taille][1], e.height - 8)] }[forme]
   const largeur = Math.min(l, e.width)
   // Les mêmes proportions pour les trois formes : aucune ne sort de l'écran, et la pastille recouvre toujours la barre.
   const r = { x: Math.round(e.x + (e.width - largeur) * p.x), y: Math.round(e.y + (e.height - h) * p.y), width: largeur, height: h }
@@ -134,7 +160,7 @@ function ouvrir (onglet) {
 }
 function fermer () {
   if (etat.forme !== 'panneau') return
-  if (['choix', 'autres'].includes(etat.onglet) && !premier()) etat.onglet = premierOnglet()
+  if (['choix', 'autres', 'question'].includes(etat.onglet) && !premier()) etat.onglet = premierOnglet()
   former(repos())
   fen.blur()
 }
@@ -145,6 +171,15 @@ function annoncer (texte, cle) {
   former('pastille')
   clearTimeout(minuteurAnnonce)
   minuteurAnnonce = setTimeout(() => { etat.annonce = ''; if (etat.forme === 'pastille' && !glisse) former('languette') }, 6000)
+}
+// Bandeau dans l'île ; replié, la pastille l'annonce aussi.
+function aviser (texte, cle, fichier = '') {
+  etat.avis = { texte, fichier: !!fichier, lisible: LISIBLES.test(fichier) }
+  etat.avis.chemin = fichier
+  annoncer(texte, cle)
+  clearTimeout(minuteurAvis)
+  minuteurAvis = setTimeout(() => { etat.avis = null; diffuser() }, 30000)
+  diffuser()
 }
 const premierOnglet = () => reglages.ias[0]
 
@@ -164,22 +199,33 @@ function preparerSession (cle) {
   s.ondine = true
   const cleDe = (nom, d) => cle + ':' + nom + (d?.mediaTypes?.length ? ':' + [...d.mediaTypes].sort().join('+') : '')
   const sures = ['clipboard-sanitized-write', 'storage-access', 'top-level-storage-access']
-  const noms = { notifications: "t'envoyer des notifications", geolocation: 'connaître ta position', 'clipboard-read': 'lire ton presse-papiers' }
+  const noms = { notifications: '%1 veut t\'envoyer des notifications', geolocation: '%1 veut connaître ta position', 'clipboard-read': '%1 veut lire ton presse-papiers' }
   s.setPermissionRequestHandler((_wc, nom, rappel, d) => {
     if (!dans(cle, d.requestingUrl || '')) return rappel(false)
     if (sures.includes(nom)) return rappel(true)
     const k = cleDe(nom, d)
     if (reglages.permissions[k]) return rappel(true)
-    const media = (d.mediaTypes || []).map(m => m === 'audio' ? 'ton micro' : 'ta caméra').join(' et ')
-    const quoi = nom === 'media' ? media && 'utiliser ' + media : noms[nom]
+    const media = { audio: '%1 veut utiliser ton micro', video: '%1 veut utiliser ta caméra', 'audio+video': '%1 veut utiliser ton micro et ta caméra' }[[...(d.mediaTypes || [])].sort().join('+')]
+    const quoi = nom === 'media' ? media : noms[nom]
     if (!quoi || permission) return rappel(false)
-    permission = { cle, k, rappel, texte: new URL(d.requestingUrl).hostname + ' veut ' + quoi }
-    if (etat.forme !== 'panneau') annoncer(IA[cle].nom + ' demande une autorisation', cle)
+    permission = { cle, k, rappel, texte: t(quoi, new URL(d.requestingUrl).hostname) }
+    if (etat.forme !== 'panneau') annoncer(t('%1 demande une autorisation', IA[cle].nom), cle)
     diffuser()
   })
   s.setPermissionCheckHandler((_wc, nom, origine, d) => dans(cle, origine) && (sures.includes(nom) ||
     Object.keys(reglages.permissions).some(k => k === cle + ':' + nom || (nom === 'media' && k.startsWith(cle + ':media:') && k.includes(d?.mediaType)))))
-  s.on('will-download', (_e, t) => t.once('done', (_e2, fin) => { if (fin === 'completed') annoncer('Téléchargé · ' + t.getFilename(), cle) }))
+  s.on('will-download', (_e, d) => {
+    let reprises = 0
+    const rate = () => aviser(t("Le téléchargement de %1 n'a pas abouti", d.getFilename()), cle)
+    d.on('updated', (_e2, suite) => { // coupure : une reprise, puis on le dit
+      if (suite !== 'interrupted') return
+      setImmediate(() => { if (d.canResume() && !reprises++) d.resume(); else { rate(); d.cancel() } }) // pas pendant l'évènement lui-même
+    })
+    d.once('done', (_e2, fin) => {
+      if (fin === 'completed') aviser(t('Téléchargé · %1', d.getFilename()), cle, d.getSavePath())
+      else if (fin === 'interrupted') rate()
+    })
+  })
   return s
 }
 function repondre (oui) {
@@ -201,14 +247,23 @@ function creer (cle) {
   fen.contentView.addChildView(vue)
   const maj = () => { if (vues.get(cle) === v) { disposer(); diffuser() } }
   const montrer = () => { if (!v.pret) { v.pret = true; maj(); if (courante() === cle) viser() } }
-  c.on('dom-ready', montrer)
+  c.on('dom-ready', () => { c.setZoomFactor(reglages.zoom); montrer() })
+  c.on('context-menu', (_e, p) => menuSite(c, p))
   v.lent = setTimeout(montrer, 5000)
   c.on('did-navigate', maj)
   c.on('did-navigate-in-page', maj)
-  c.on('did-fail-load', (_e, code, texte, _u, principal) => { if (principal && code !== -3) { v.panne = texte || 'Site injoignable'; maj() } })
-  c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.panne = "La page s'est arrêtée."; maj() } })
+  c.on('did-fail-load', (_e, code, texte, _u, principal) => { if (principal && code !== -3) { v.panne = texte || t('Site injoignable'); maj() } })
+  c.on('render-process-gone', (_e, d) => { if (d.reason !== 'clean-exit') { v.panne = t("La page s'est arrêtée."); maj() } })
   c.on('input-event', (_e, i) => { if (i.type === 'mouseDown' || i.type === 'mouseUp') dernierClic = Date.now() })
-  c.on('before-input-event', (e, i) => { if (i.type === 'keyDown' && i.key === 'Escape') { e.preventDefault(); fermer() } })
+  // Échap va d'abord au site, qui peut fermer sa propre fenêtre ; une deuxième pression rapprochée ferme l'île.
+  c.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return
+    if (i.key === 'Escape' && !i.isAutoRepeat) {
+      if (Date.now() - dernierEchap < 1000) { e.preventDefault(); dernierEchap = 0; fermer() } else dernierEchap = Date.now()
+    }
+    const pas = (process.platform === 'darwin' ? i.meta : i.control) && !i.alt && { '+': 0.1, '=': 0.1, '-': -0.1, 0: 0 }[i.key]
+    if (typeof pas === 'number') { e.preventDefault(); actions.zoom(pas ? reglages.zoom + pas : 1) }
+  })
   // Un lien vers un autre site part dans le navigateur, sauf au milieu d'une connexion.
   c.on('will-navigate', e => {
     if (!/^https?:/.test(e.url)) e.preventDefault()
@@ -234,8 +289,28 @@ function liberer (cle) {
   fen.contentView.removeChildView(v.vue)
   v.vue.webContents.close()
 }
-function charger () {
-  const cle = etat.onglet
+// Menu du clic droit dans un site
+function menuSite (c, p) {
+  const o = [], ligne = (label, click, enabled = true) => o.push({ label, click, enabled }), trait = () => { if (o.length && o.at(-1).type !== 'separator') o.push({ type: 'separator' }) }
+  for (const mot of p.dictionarySuggestions.slice(0, 5)) ligne(mot, () => c.replaceMisspelling(mot))
+  if (p.misspelledWord) ligne(t('Ajouter au dictionnaire'), () => c.session.addWordToSpellCheckerDictionary(p.misspelledWord))
+  trait()
+  if (/^https?:/.test(p.linkURL)) { ligne(t('Ouvrir le lien dans le navigateur'), () => dehors(p.linkURL)); ligne(t('Copier le lien'), () => clipboard.writeText(p.linkURL)); trait() }
+  if (p.mediaType === 'image' && p.hasImageContents) { ligne(t("Copier l'image"), () => c.copyImageAt(p.x, p.y)); ligne(t("Enregistrer l'image…"), () => { dernierClic = Date.now(); c.downloadURL(p.srcURL) }); trait() }
+  if (p.isEditable) ligne(t('Couper'), () => c.cut(), p.editFlags.canCut)
+  if (p.isEditable || p.selectionText) ligne(t('Copier'), () => c.copy(), p.editFlags.canCopy)
+  if (p.isEditable) ligne(t('Coller'), () => c.paste(), p.editFlags.canPaste)
+  if (p.selectionText.trim()) ligne(t('Demander à une autre IA'), () => poser(p.selectionText))
+  trait()
+  ligne(t('Tout sélectionner'), () => c.selectAll())
+  ligne(t('Recharger la page'), recharger)
+  menuOuvert = true
+  const m = Menu.buildFromTemplate(o)
+  m.popup({ window: fen, callback: () => { menuOuvert = false; clearTimeout(minuteurRepli) } })
+  return m
+}
+
+function charger (cle = etat.onglet) {
   if (!IA[cle] || reglages.dehors[cle] || nettoyages.has(cle)) return
   const v = vues.get(cle)
   if (v) { vues.delete(cle); vues.set(cle, v) } else creer(cle) // la plus récente en dernier
@@ -245,7 +320,7 @@ function disposer () {
   const cle = courante()
   for (const [k, v] of vues) {
     const visible = k === cle && v.pret && !v.panne && !!zone
-    if (visible) v.vue.setBounds(zone)
+    if (zone) v.vue.setBounds(zone) // même cachée : une question peut y être déposée
     v.vue.setVisible(visible)
   }
 }
@@ -264,8 +339,96 @@ function coller () {
   if (/^https:\/\/\S+$/.test(t)) { if (dans(cle, t)) v.vue.webContents.loadURL(t).catch(() => {}) } else if (t) { v.vue.webContents.focus(); v.vue.webContents.paste() }
 }
 
+// ---- question posée à une ou plusieurs IA
+function poser (texte) { // ouvre la page « question », avec ce texte
+  if (premier()) return ouvrir()
+  if (texte?.trim()) etat.rempli = { n: etat.rempli.n + 1, texte: texte.trim().slice(0, 20000) }
+  ouvrir('question')
+}
+async function deposer (cle, texte, envoyer) {
+  let vu = 0
+  for (const debut = Date.now(); Date.now() - debut < 25000;) {
+    await new Promise(ok => setTimeout(ok, 600))
+    const v = vues.get(cle)
+    if (!v || v.panne) break
+    if (!v.pret || v.vue.webContents.isLoadingMainFrame() || ++vu < 2) continue // le temps que la page s'installe
+    if (await v.vue.webContents.executeJavaScript(saisie.code(texte, envoyer), true).catch(() => '') === 'ok') return true
+  }
+  clipboard.writeText(texte)
+  aviser(t("%1 n'est pas prête : ta question est copiée, colle-la toi-même.", IA[cle]?.nom ?? cle), cle)
+  return false
+}
+
+// ---- raccourcis clavier, valables partout
+function raccourcir () {
+  globalShortcut.unregisterAll()
+  const faire = { ouvrir: basculer, question: () => poser(clipboard.readText(process.platform === 'linux' ? 'selection' : 'clipboard') || clipboard.readText()) }
+  etat.pris = Object.keys(faire).filter(n => {
+    if (!reglages.raccourcis[n]) return false
+    try { return !globalShortcut.register(reglages.raccourcis[n], faire[n]) } catch { return true }
+  })
+}
+async function vider (cle) { // efface la session d'une IA dans l'île
+  const s = preparerSession(cle)
+  await s.clearStorageData()
+  await Promise.all([s.clearCache(), s.clearAuthCache(), s.cookies.flushStore()])
+}
+function oublierPermissions (cle) { for (const k of Object.keys(reglages.permissions)) if (k.startsWith(cle + ':')) delete reglages.permissions[k] }
+function ajouterPerso (p) {
+  if (!p) return
+  reglages.persos.push(p)
+  composer(); ecrire()
+  actions.ajouter(p.cle)
+}
+
 // ---- ce que l'interface peut demander
 const actions = {
+  question ({ texte, ias, envoyer }) {
+    const cles = reglages.ias.filter(c => Array.isArray(ias) && ias.includes(c) && !reglages.dehors[c]).slice(0, QUESTION_MAX)
+    if (typeof texte !== 'string' || !texte.trim() || !cles.length) return
+    for (const c of [...cles].reverse()) charger(c)
+    ouvrir(cles[0])
+    return Promise.all(cles.map(c => deposer(c, texte.trim(), envoyer)))
+  },
+  site ({ nom, adresse }) { ajouterPerso(nouveauSite(String(nom), String(adresse), reglages.persos)) },
+  compte ({ cle, nom }) { ajouterPerso(nouveauCompte(cle, String(nom), reglages.persos)) },
+  async oublier (cle) { // un site ou un compte ajouté : retiré pour de bon, avec sa connexion
+    if (!reglages.persos.some(p => p.cle === cle) || (reglages.ias.includes(cle) && reglages.ias.length < 2)) return
+    actions.retirer(cle)
+    liberer(cle)
+    for (const f of annexes) if (f.ondine === cle) f.destroy()
+    reglages.persos = reglages.persos.filter(p => p.cle !== cle)
+    delete reglages.dehors[cle]
+    oublierPermissions(cle); composer(); ecrire(); diffuser()
+    try { await vider(cle) } catch (e) { console.warn('Session non effacée :', e.message) }
+  },
+  interdire (k) { // retire une autorisation ; le site est fermé, pour couper un micro encore ouvert
+    if (!Object.hasOwn(reglages.permissions, k)) return
+    delete reglages.permissions[k]
+    ecrire(); liberer(k.split(':')[0]); diffuser()
+  },
+  taille (nom) { if (Object.hasOwn(TAILLES, nom)) { reglages.taille = nom; ecrire(); former(etat.forme) } },
+  zoom (z) {
+    reglages.zoom = zoomLu(z)
+    for (const v of vues.values()) v.vue.webContents.setZoomFactor(reglages.zoom)
+    ecrire(); diffuser()
+  },
+  epingler (oui) { reglages.epingle = !!oui; ecrire(); diffuser() },
+  langue (l) { if (['auto', 'fr', 'en'].includes(l)) { reglages.langue = l; ecrire(); menuPlateau(); diffuser() } },
+  capturer (oui) { if (oui) globalShortcut.unregisterAll(); else raccourcir(); diffuser() }, // pendant qu'on tape un nouveau raccourci
+  raccourci ({ nom, touches }) {
+    if (!Object.hasOwn(RACCOURCIS, nom) || typeof touches !== 'string') return
+    reglages.raccourcis[nom] = touches
+    ecrire(); raccourcir(); diffuser()
+  },
+  avis (quoi) {
+    const f = etat.avis?.chemin
+    if (quoi === 'dossier' && f) shell.showItemInFolder(f)
+    if (quoi === 'ouvrir' && etat.avis?.lisible) shell.openPath(f)
+    etat.avis = null; diffuser()
+  },
+  deposer () { if (etat.forme !== 'panneau') { dernierClic = Date.now(); ouvrir(IA[etat.onglet] ? null : premierOnglet()) } }, // un fichier survole la barre
+
   zone (r) { zone = r && { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) }; disposer() },
   survol (oui) { if (etat.forme !== 'panneau' && !glisse) former(oui || etat.annonce ? 'pastille' : 'languette') },
   glisser (prise) { // prise : point de la pastille tenu par la souris
@@ -306,7 +469,7 @@ const actions = {
   ouvrir () { ouvrir(etat.annonce && etat.annonceDe === 'reglages' ? 'reglages' : etat.annonce ? (premier() || reglages.ias.includes(etat.annonceDe) ? etat.annonceDe : null) : null) },
   fermer,
   onglet (nom) {
-    if (![...reglages.ias, 'autres', 'reglages', 'choix'].includes(nom) || premier()) return
+    if (![...reglages.ias, ...PAGES].includes(nom) || premier()) return
     ouvrir(nom)
   },
   retirer (cle) { // la connexion est gardée : l'IA se retrouve telle quelle si on la rajoute
@@ -326,6 +489,7 @@ const actions = {
   async deconnecter (cle) {
     if (!reglages.ias.includes(cle) || reglages.dehors[cle] || nettoyages.has(cle)) return
     nettoyages.add(cle)
+    oublierPermissions(cle); ecrire()
     try {
       for (const f of annexes) if (f.ondine === cle) f.destroy()
       const c = vues.get(cle)?.vue.webContents
@@ -333,9 +497,7 @@ const actions = {
       liberer(cle)
       ouvrir(cle)
       await fini
-      const s = preparerSession(cle)
-      await s.clearStorageData()
-      await Promise.all([s.clearCache(), s.clearAuthCache(), s.cookies.flushStore()])
+      await vider(cle)
     } catch (e) { console.warn('Déconnexion incomplète :', e.message) } finally { nettoyages.delete(cle) }
     if (etat.onglet === cle) { charger(); disposer(); diffuser() }
   },
@@ -369,7 +531,7 @@ function diffuser () {
   if (!fen || fen.isDestroyed()) return
   const cle = courante(), v = vues.get(cle)
   fen.webContents.send('etat', {
-    ...etat, maj: maj && { ...maj.etat, auto: reglages.maj }, cote: cote(), premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
+    ...etat, avis: etat.avis && { ...etat.avis, chemin: undefined }, permissions: Object.keys(reglages.permissions).filter(k => IA[k.split(':')[0]]), persos: reglages.persos, anglais: anglais(), langue: reglages.langue, taille: reglages.taille, zoom: reglages.zoom, epingle: reglages.epingle, raccourcis: reglages.raccourcis, questionMax: QUESTION_MAX, maj: maj && { ...maj.etat, auto: reglages.maj }, cote: cote(), premier: premier(), ias: reglages.ias, dehors: reglages.dehors, auto: auto(), deplacee: reglages.place.x !== EN_HAUT.x || reglages.place.y !== EN_HAUT.y || (reglages.place.ecran !== null && reglages.place.ecran !== screen.getPrimaryDisplay().id), catalogue: CATALOGUE,
     vue: v ? { cle, pret: v.pret, panne: v.panne, connexion: connexion(v.vue.webContents.getURL()) } : null,
     permission: permission && permission.cle === cle ? permission.texte : ''
   })
@@ -378,9 +540,10 @@ function diffuser () {
 function menuPlateau () {
   if (plateau?.isDestroyed()) return
   const o = reglages.ias.map(c => ({ label: IA[c].nom, click: () => ouvrir(c) }))
-  plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Bloop', click: () => ouvrir() }, ...o,
-    ...(maj?.etat.etape === 'prete' ? [{ label: `Installer Bloop ${maj.etat.nouvelle}`, click: () => maj.agir() }] : []),
-    { label: 'Réglages', click: () => ouvrir('reglages') }, { type: 'separator' }, { label: 'Quitter', click: () => app.quit() }]))
+  plateau?.setContextMenu(Menu.buildFromTemplate([{ label: t('Ouvrir Bloop'), click: () => ouvrir() }, ...o,
+    ...(premier() ? [] : [{ label: t('Poser une question'), click: () => poser() }]),
+    ...(maj?.etat.etape === 'prete' ? [{ label: t('Installer Bloop %1', maj.etat.nouvelle), click: () => maj.agir() }] : []),
+    { label: t('Réglages'), click: () => ouvrir('reglages') }, { type: 'separator' }, { label: t('Quitter'), click: () => app.quit() }]))
 }
 
 // ---- mises à jour
@@ -388,7 +551,7 @@ function preparerMaj (mode, outil, lireDerniere) {
   maj?.arreter()
   maj = majs.creer({
     mode, outil, lireDerniere, version: app.getVersion(), ouvrirPage: dehors, auto: () => reglages.maj, permis: () => !premier(),
-    change: () => { menuPlateau(); diffuser() }, annoncer: t => annoncer(t, 'reglages')
+    change: () => { menuPlateau(); diffuser() }, annoncer: (s, n) => annoncer(t(s, n), 'reglages')
   })
   return maj
 }
@@ -428,7 +591,7 @@ function demarrer () {
   ipcMain.on('action', (e, nom, valeur) => { if (!fen.isDestroyed() && e.sender === fen.webContents && Object.hasOwn(actions, nom)) actions[nom](valeur) })
   // Un clic ailleurs referme l'île, sauf si le site vient d'ouvrir une fenêtre (choix d'un fichier, connexion).
   fen.on('blur', () => {
-    if (Date.now() - dernierClic < 1500) return
+    if (Date.now() - dernierClic < 1500 || reglages.epingle || menuOuvert) return
     minuteurRepli = setTimeout(() => { if (!fen.isDestroyed() && !fen.isFocused() && !annexes.size && !premier()) fermer() }, 150)
   })
   fen.on('focus', () => clearTimeout(minuteurRepli))
@@ -441,6 +604,7 @@ function demarrer () {
     plateau.on('click', () => { if (process.platform !== 'darwin') basculer() })
     menuPlateau()
   } catch (e) { console.warn('Icône de la barre système indisponible :', e.message) }
+  raccourcir()
   if (app.isPackaged) suivreMaj()
 }
 
@@ -452,9 +616,10 @@ if (process.platform === 'linux' && process.env.WAYLAND_DISPLAY && process.env.D
   app.exit()
 } else if (!app.requestSingleInstanceLock()) app.quit()
 else {
-  app.on('second-instance', () => { if (fen) ouvrir() })
+  app.on('second-instance', (_e, argv) => { if (fen) argv.includes('--basculer') ? basculer() : ouvrir() })
   app.on('activate', () => { if (fen) ouvrir() })
   app.on('window-all-closed', () => app.quit())
+  app.on('will-quit', () => globalShortcut.unregisterAll())
   app.on('quit', () => maj?.arreter())
   if (process.platform === 'darwin') app.dock?.hide()
   app.whenReady().then(demarrer)

@@ -18,7 +18,7 @@ Item {
         height: visible ? 30 : 0
         spacing: 4
         Repeater {
-            model: [{ s: false, nom: "claude.ai" }, { s: true, nom: "Terminaux" }]
+            model: [{ s: false, nom: "claude.ai" }, { s: true, nom: qsTr("Terminaux") }]
             Bouton {
                 required property var modelData
                 implicitHeight: 28; font.pointSize: 9.5

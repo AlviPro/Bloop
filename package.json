@@ -31,6 +31,9 @@
     },
     "files": [
       "src/**/*",
+      "version-kde/qml/Catalogue.js",
+      "version-kde/qml/Saisie.js",
+      "version-kde/donnees/anglais.js",
       "ressources/icone.png",
       "ressources/plateau.png",
       "ressources/plateau@2x.png",
@@ -79,8 +82,8 @@
       "artifactName": "Bloop-${version}-Mac-${arch}.${ext}",
       "extendInfo": {
         "LSUIElement": true,
-        "NSMicrophoneUsageDescription": "Pour parler à une IA, si tu l'autorises.",
-        "NSCameraUsageDescription": "Pour envoyer une image à une IA, si tu l'autorises."
+        "NSMicrophoneUsageDescription": "Pour parler à une IA, si tu l'autorises. / To talk to an AI, if you allow it.",
+        "NSCameraUsageDescription": "Pour envoyer une image à une IA, si tu l'autorises. / To send a picture to an AI, if you allow it."
       }
     },
     "linux": {

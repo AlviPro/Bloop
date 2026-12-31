@@ -3,10 +3,13 @@
 #include "Commun.h"
 #include "Ile.h"
 #include "Integrations.h"
+#include "Langue.h"
 #include "Maj.h"
+#include "Raccourcis.h"
 #include "Theme.h"
 #include <QAction>
 #include <QApplication>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QLibrary>
 #include <QLocalSocket>
@@ -87,12 +90,17 @@ int main(int argc, char **argv)
     }
 
     Theme theme;
+    Langue langue; // avant ce qui affiche du texte
     Agents agents;
     Integrations integrations;
     Ile ile;
     ile.reprendreOndine();
     Ile::effacerSessions();
     Maj maj;
+    Raccourcis raccourcis;
+    bool anglais = Langue::anglais(ile.options()["langue"].toString());
+    if (anglais)
+        app.installTranslator(&langue);
     QString erreur;
     if (!agents.ecouter(&erreur))
         qWarning("Bloop : suivi des agents indisponible (%s)", qPrintable(erreur));
@@ -108,6 +116,7 @@ int main(int argc, char **argv)
     c->setContextProperty("Integrations", &integrations);
     c->setContextProperty("Ile", &ile);
     c->setContextProperty("Maj", &maj);
+    c->setContextProperty("Raccourcis", &raccourcis);
     moteur.loadFromModule("Bloop", "Main");
     if (moteur.rootObjects().isEmpty())
         return 1;
@@ -134,6 +143,8 @@ int main(int argc, char **argv)
                 ile.setDehors(o["site"].toString(), o["oui"].toBool());
             else if (q == "autre")
                 emit ile.essaiAutre(o["cle"].toString());
+            else if (q == "action")
+                emit ile.essaiAction(o["nom"].toString(), o["valeurs"].toArray().toVariantList());
             else if (q == "maj")
                 maj.agir();
             else if (q == "majauto")
@@ -171,12 +182,30 @@ int main(int argc, char **argv)
     });
 
     QMenu menu;
-    menu.addAction("Muse", &ile, [&] { emit ile.demandeOuverture("muse"); });
-    menu.addAction("Claude", &ile, [&] { emit ile.demandeOuverture("claude"); });
-    menu.addAction("Autres IA", &ile, [&] { emit ile.demandeOuverture("autres"); });
-    menu.addAction("Réglages", &ile, [&] { emit ile.demandeOuverture("reglages"); });
-    menu.addSeparator();
-    menu.addAction("Quitter", &app, &QApplication::quit);
+    const auto remplir = [&] {
+        menu.clear();
+        menu.addAction("Muse", &ile, [&] { emit ile.demandeOuverture("muse"); });
+        menu.addAction("Claude", &ile, [&] { emit ile.demandeOuverture("claude"); });
+        menu.addAction(Ile::tr("Autres IA"), &ile, [&] { emit ile.demandeOuverture("autres"); });
+        menu.addAction(Ile::tr("Poser une question"), &ile, [&] { emit ile.demandeOuverture("question"); });
+        menu.addAction(Ile::tr("Réglages"), &ile, [&] { emit ile.demandeOuverture("reglages"); });
+        menu.addSeparator();
+        menu.addAction(Ile::tr("Quitter"), &app, &QApplication::quit);
+    };
+    remplir();
+    QObject::connect(&ile, &Ile::optionsChange, &ile, [&] {
+        const bool a = Langue::anglais(ile.options()["langue"].toString());
+        if (a == anglais)
+            return;
+        anglais = a;
+        a ? app.installTranslator(&langue) : app.removeTranslator(&langue);
+        moteur.retranslate();
+        remplir();
+    });
+    QObject::connect(&raccourcis, &Raccourcis::presse, &ile, [&](const QString &action) {
+        action == "question" ? emit ile.demandeQuestion() : emit ile.demandeBascule();
+    });
+    raccourcis.demarrer();
     QSystemTrayIcon plateau(QIcon::fromTheme("bloop", app.windowIcon()));
     plateau.setToolTip("Bloop");
     plateau.setContextMenu(&menu);

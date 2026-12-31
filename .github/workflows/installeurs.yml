@@ -26,9 +26,6 @@ jobs:
       - run: ${{ matrix.ecran }} npm test -- ${{ matrix.essai }}
         shell: bash
         timeout-minutes: 4
-      # Retire les pointeurs Git LFS, pour ne garder que ce qui est fabriqué ici.
-      - run: rm -f installeurs/Ondine-* installeurs/Bloop-* installeurs/SHA256SUMS.txt
-        shell: bash
       - run: npm run installeurs
       - uses: actions/upload-artifact@v4
         with:
@@ -65,14 +62,14 @@ jobs:
       - name: Mettre à jour les liens du README
         run: |
           version="${GITHUB_REF_NAME#v}"
-          gh api "repos/$GITHUB_REPOSITORY/contents/README.md" > page.json
-          jq -r .content page.json | base64 -d > avant.md
-          # Les fichiers s'appelaient Ondine-* jusqu'à la 2.4.1.
-          sed -E -e "s#(releases/download/v|Version )[0-9]+\.[0-9]+\.[0-9]+#\1$version#g" \
-            -e "s#(Ondine|Bloop)-[0-9]+\.[0-9]+\.[0-9]+#Bloop-$version#g" \
-            -e 's#\./Ondine-\*#./Bloop-*#g' avant.md > apres.md
-          if cmp -s avant.md apres.md; then exit 0; fi
-          gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/README.md" --silent \
-            -f message="Liens vers Bloop $version" \
-            -f content="$(base64 -w0 apres.md)" \
-            -f sha="$(jq -r .sha page.json)"
+          for page in README.md README.en.md; do
+            gh api "repos/$GITHUB_REPOSITORY/contents/$page" > page.json
+            jq -r .content page.json | base64 -d > avant.md
+            sed -E -e "s#(releases/download/v|Version )[0-9]+\.[0-9]+\.[0-9]+#\1$version#g" \
+              -e "s#Bloop-[0-9]+\.[0-9]+\.[0-9]+#Bloop-$version#g" avant.md > apres.md
+            if cmp -s avant.md apres.md; then continue; fi
+            gh api -X PUT "repos/$GITHUB_REPOSITORY/contents/$page" --silent \
+              -f message="Liens vers Bloop $version ($page)" \
+              -f content="$(base64 -w0 apres.md)" \
+              -f sha="$(jq -r .sha page.json)"
+          done
