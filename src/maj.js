@@ -62,7 +62,7 @@ function creer ({ mode, version, outil, lireDerniere, ouvrirPage, auto, permis, 
       depart = setTimeout(passage, delai)
       reprise = setInterval(passage, TOUTES_LES)
     },
-    arreter () { clearTimeout(depart); clearInterval(reprise) } // un minuteur encore actif empêche de se fermer sous Windows et Mac
+    arreter () { clearTimeout(depart); clearInterval(reprise) }
   }
 }
 module.exports = { creer, plusRecente, DERNIERE }

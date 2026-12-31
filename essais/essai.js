@@ -4,7 +4,7 @@
 //   npm test                          (sous Linux sans écran : npm test -- --ozone-platform=headless)
 //   ONDINE_CAPTURES=dossier npm test  enregistre aussi des images de l'interface
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path')
-const { app, screen } = require('electron')
+const { app, ipcMain, screen } = require('electron')
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'ondine-essai-'))
 app.setPath('appData', T); app.setPath('userData', path.join(T, 'Bloop'))
 const CAP = process.env.ONDINE_CAPTURES
@@ -256,6 +256,11 @@ serveur.listen(0, '127.0.0.1', async () => {
     ok('Mac : la nouvelle version est signalée', (await ligne()).includes('La version 99.0.0 est disponible'), await ligne()); await photo('16-maj-mac')
     m = o.preparerMaj('page', null, async () => { throw new Error('essai : hors ligne') }); m.surveiller(3600000); await m.chercher(); ok('hors ligne : pas de plantage', m.etat.etape === 'erreur')
     ok("aucune erreur dans l'interface", !erreurs.length, erreurs)
+    // Pendant la fermeture : un message de l'interface ou une mise à jour arrive après la fenêtre (à garder en dernier)
+    let rate = ''
+    o.actions.fermer(); await pause(200)
+    try { o.fenetre().destroy(); ipcMain.emit('action', { sender: null }, 'zone', null); o.preparerMaj('seule', faux); faux.emit('update-downloaded', { version: '99.0.1' }) } catch (err) { rate = err.message }
+    ok('fermeture : les derniers messages sont ignorés sans erreur', !rate, rate)
   } catch (e) { ok('déroulement', false, String(e.stack)) }
   console.log(rates ? `${rates} échec(s)` : 'Tout est bon')
   fin(rates ? 1 : 0)

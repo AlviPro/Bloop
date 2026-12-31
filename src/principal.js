@@ -140,7 +140,7 @@ function fermer () {
 }
 const basculer = () => etat.forme === 'panneau' ? fermer() : ouvrir()
 function annoncer (texte, cle) {
-  if (etat.forme === 'panneau') return
+  if (etat.forme === 'panneau' || !fen || fen.isDestroyed()) return
   Object.assign(etat, { annonce: texte, annonceDe: cle })
   former('pastille')
   clearTimeout(minuteurAnnonce)
@@ -376,6 +376,7 @@ function diffuser () {
 }
 
 function menuPlateau () {
+  if (plateau?.isDestroyed()) return
   const o = reglages.ias.map(c => ({ label: IA[c].nom, click: () => ouvrir(c) }))
   plateau?.setContextMenu(Menu.buildFromTemplate([{ label: 'Ouvrir Bloop', click: () => ouvrir() }, ...o,
     ...(maj?.etat.etape === 'prete' ? [{ label: `Installer Bloop ${maj.etat.nouvelle}`, click: () => maj.agir() }] : []),
@@ -423,7 +424,8 @@ function demarrer () {
   fen.setVisibleOnAllWorkspaces(true)
   fen.webContents.on('will-navigate', e => e.preventDefault())
   fen.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  ipcMain.on('action', (e, nom, valeur) => { if (e.sender === fen.webContents && Object.hasOwn(actions, nom)) actions[nom](valeur) })
+  // Un message peut encore arriver pendant la fermeture, une fois la fenêtre détruite.
+  ipcMain.on('action', (e, nom, valeur) => { if (!fen.isDestroyed() && e.sender === fen.webContents && Object.hasOwn(actions, nom)) actions[nom](valeur) })
   // Un clic ailleurs referme l'île, sauf si le site vient d'ouvrir une fenêtre (choix d'un fichier, connexion).
   fen.on('blur', () => {
     if (Date.now() - dernierClic < 1500) return
