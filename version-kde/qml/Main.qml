@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Effects
@@ -13,9 +13,9 @@ Window {
     height: 900
     color: "transparent"
     flags: Qt.FramelessWindowHint
-    title: "Ondine"
+    title: "Bloop"
 
-    LayerShell.Window.scope: "ondine"
+    LayerShell.Window.scope: "bloop"
     LayerShell.Window.screen: Ile.ecran
     LayerShell.Window.layer: LayerShell.Window.LayerTop
     LayerShell.Window.anchors: LayerShell.Window.AnchorTop | LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorLeft | LayerShell.Window.AnchorRight
@@ -267,7 +267,7 @@ Window {
             onCanceled: f.lacher()
             onClicked: if (!bouge) f.ouvrir(Agents.actifs > 0 ? "agents" : f.annonce ? f.annonceDe : "")
             Accessible.role: Accessible.Button
-            Accessible.name: "Ouvrir Ondine"
+            Accessible.name: "Ouvrir Bloop"
         }
         GridLayout {
             anchors { fill: parent; leftMargin: f.vertical ? 0 : 10; rightMargin: f.vertical ? 0 : 18; topMargin: f.vertical ? 10 : 0; bottomMargin: f.vertical ? 18 : 0 }
@@ -288,7 +288,7 @@ Window {
                 color: Theme.texte; font.weight: Font.Medium
                 text: depot.containsDrag ? "Ouverture…"
                     : f.annonce ? f.annonce
-                    : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Ondine"
+                    : Agents.actifs > 0 ? Agents.resume : f.ia ? "Demander à " + f.ia.nom : "Ouvrir Bloop"
             }
             }
         }

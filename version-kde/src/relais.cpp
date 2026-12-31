@@ -1,8 +1,8 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
-// ondine-relais <agent> [événement]
-// Lancé par les hooks de Claude Code. Transmet l'événement à Ondine.
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
+// bloop-relais <agent> [événement]
+// Lancé par les hooks de Claude Code. Transmet l'événement à Bloop.
 // Règle : sans clic humain, rien n'est imprimé, et l'agent pose la question dans son terminal
-// exactement comme si Ondine n'existait pas (application fermée, délai dépassé, erreur…).
+// exactement comme si Bloop n'existait pas (application fermée, délai dépassé, erreur…).
 #include "Commun.h"
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -55,7 +55,7 @@ int main(int argc, char **argv)
     QJsonObject reponse;
     QJsonObject decision{{"behavior", choix}};
     if (choix == "deny")
-        decision["message"] = QStringLiteral("Refusé depuis Ondine");
+        decision["message"] = QStringLiteral("Refusé depuis Bloop");
     reponse["hookSpecificOutput"] = QJsonObject{{"hookEventName", "PermissionRequest"}, {"decision", decision}};
     std::puts(QJsonDocument(reponse).toJson(QJsonDocument::Compact).constData());
     return 0;

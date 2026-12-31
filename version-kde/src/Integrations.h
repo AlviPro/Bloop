@@ -1,9 +1,9 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 #pragma once
 #include <QJsonObject>
 #include <QObject>
 
-// Ajoute ou retire les hooks d'Ondine dans la configuration de Claude Code.
+// Ajoute ou retire les hooks de Bloop dans la configuration de Claude Code.
 // Uniquement sur clic, avec copie de sauvegarde ; les autres réglages ne sont pas touchés.
 class Integrations : public QObject
 {

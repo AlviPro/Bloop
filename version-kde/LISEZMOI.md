@@ -1,4 +1,4 @@
-# Ondine
+# Bloop
 
 Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un onglet par IA, avec une goutte
 à sa couleur : muse.ai et claude.ai au départ, puis celles que tu ajoutes. Il suit les couleurs du thème ArchEpure Tahoe, jour et nuit.
@@ -10,7 +10,7 @@ Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un ongle
 ## Utiliser
 
 - **Languette** sous la barre du haut : survole-la, puis clique pour ouvrir.
-- **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Ondine retient sa place ; un réglage (⚙) la ramène en haut. Contre le bord gauche ou droit, elle passe toute seule à la verticale.
+- **Déplacer** : survole la languette, puis fais glisser la pastille où tu veux. Bloop retient sa place ; un réglage (⚙) la ramène en haut. Contre le bord gauche ou droit, elle passe toute seule à la verticale.
 - **Muse** et **Claude** : les sites muse.ai et claude.ai dans l'île. Connecte-toi une fois à chacun, la session est conservée. ⟳ recharge, ↗ ouvre ton navigateur, Échap ferme.
 - **Autres IA** : touche une goutte, puis *Valider* ; l'IA reçoit son propre onglet et garde sa connexion. La liste et les couleurs sont dans `qml/Ias.js`.
 - **Clic droit sur une goutte** : *Reclasser*, *Se déconnecter* (pour changer de compte) ou *Supprimer* l'onglet. Supprimer garde la connexion ; se déconnecter l'efface de cet ordinateur, pour cette IA seulement.
@@ -19,15 +19,15 @@ Un petit compagnon en haut de l'écran, pour KDE Plasma 6 sous Wayland. Un ongle
 - **Connexion par le navigateur** : dans ⚙, « Ouvrir Claude (ou Muse) dans le navigateur » utilise une fenêtre de ton navigateur et sa connexion.
 - **Claude › Terminaux** : tes sessions lancées dans un terminal. Active le suivi dans les réglages (⚙) ; seules les sessions ouvertes ensuite apparaissent.
 - **Autorisations** : la carte s'ouvre seule. Sans clic sous 110 s, Claude Code repose la question dans son terminal.
-- **Raccourci clavier** : Configuration du système › Raccourcis, puis ajoute la commande `ondine basculer`.
+- **Raccourci clavier** : Configuration du système › Raccourcis, puis ajoute la commande `bloop basculer`.
 
 ## Vie privée
 
 Les onglets affichent les vrais sites https://muse.ai (Meta) et https://claude.ai (Anthropic) : ce que tu y
-écris part chez eux, comme dans un navigateur. Il en va de même pour chaque IA ajoutée, avec ses propres règles. Ondine ne lit ni n'enregistre ton mot de passe ; les cookies de session sont gardés dans
-`~/.local/share/ondine`. Micro, caméra et notifications demandent ton accord. Les liens vers d'autres sites
+écris part chez eux, comme dans un navigateur. Il en va de même pour chaque IA ajoutée, avec ses propres règles. Bloop ne lit ni n'enregistre ton mot de passe ; les cookies de session sont gardés dans
+`~/.local/share/bloop`. Micro, caméra et notifications demandent ton accord. Les liens vers d'autres sites
 s'ouvrent dans ton navigateur.
-Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/ondine`.
+Les hooks Claude Code ne sont ajoutés que sur clic, avec une copie dans `~/Sauvegardes/bloop`.
 
 ## Développer
 
@@ -38,7 +38,7 @@ Hors écran, la page web apparaît blanche dans les captures : c'est une limite 
 
 ## Origine
 
-Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code d'Ondine est écrit
+Idée inspirée de [Coucou](https://github.com/Louis-CFM/coucou) de Louis Raillé. Le code de Bloop est écrit
 à neuf ; le nom, le personnage, l'icône et les sons de Coucou ne sont pas utilisés.
 
 © 2026 [AlviPro](https://github.com/AlviPro) — licence MIT.

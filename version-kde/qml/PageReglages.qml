@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 import QtQuick
 import QtQuick.Controls.Basic
 import QtQuick.Layouts
@@ -47,7 +47,7 @@ ScrollView {
         }
         Interrupteur {
             Layout.fillWidth: true
-            titre: "Lancer Ondine au démarrage"
+            titre: "Lancer Bloop au démarrage"
             actif: Ile.demarrageAuto
             onClicked: Ile.demarrageAuto = !actif
         }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
-"""Essais de bout en bout d'Ondine, dans un HOME jetable.
+# Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
+"""Essais de bout en bout de Bloop, dans un HOME jetable.
 usage : essai.py <build> <sortie> <relais|config|web|navigateur|autres|options|panne|deplacer|site|captures-jour|captures-nuit>
 « site » charge les vraies pages publiques de muse.ai et claude.ai ; les autres cas restent hors ligne."""
 import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, time
@@ -8,7 +8,7 @@ import http.server, json, os, shutil, socket, subprocess, sys, tempfile, threadi
 BUILD, SORTIE, CAS = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2]), sys.argv[3]
 VRAI = os.path.expanduser('~')
 os.makedirs(SORTIE, exist_ok=True)
-T = tempfile.mkdtemp(prefix='ondine-')
+T = tempfile.mkdtemp(prefix='bloop-')
 H, SOCK = T + '/home', T + '/s'
 os.makedirs(H + '/.config'); os.makedirs(H + '/.local/share'); os.makedirs(T + '/bin'); os.makedirs(H + '/projets/meteo')
 if os.path.isdir(VRAI + '/.local/share/fonts'):
@@ -17,7 +17,7 @@ theme = f"{VRAI}/.local/share/color-schemes/ArchEpureTahoe{'' if CAS.endswith('n
 if os.path.exists(theme):
     open(H + '/.config/kdeglobals', 'w').write(open(theme).read() + '\n[General]\nfixed=JetBrains Mono,10\n')
 env = {k: v for k, v in os.environ.items() if not k.startswith('XDG_') or k == 'XDG_DATA_DIRS'}
-env.update(HOME=H, XDG_RUNTIME_DIR=T, ONDINE_SOCKET=SOCK, ONDINE_ESSAI='1', QT_FORCE_STDERR_LOGGING='1', QT_QPA_PLATFORM='offscreen',
+env.update(HOME=H, XDG_RUNTIME_DIR=T, BLOOP_SOCKET=SOCK, BLOOP_ESSAI='1', QT_FORCE_STDERR_LOGGING='1', QT_QPA_PLATFORM='offscreen',
            QT_QUICK_BACKEND='rhi', QT_QPA_PLATFORMTHEME='', LANG='fr_FR.UTF-8')
 if CAS in ('web', 'navigateur', 'autres', 'options') or CAS.startswith('captures'):
     class Page(http.server.BaseHTTPRequestHandler):
@@ -27,10 +27,13 @@ if CAS in ('web', 'navigateur', 'autres', 'options') or CAS.startswith('captures
         def log_message(self, *a): pass
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Page)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
-    env['ONDINE_MUSE_URL'] = env['ONDINE_CLAUDE_URL'] = env['ONDINE_AUTRE_URL'] = f'http://127.0.0.1:{srv.server_port}/'
+    env['BLOOP_MUSE_URL'] = env['BLOOP_CLAUDE_URL'] = env['BLOOP_AUTRE_URL'] = f'http://127.0.0.1:{srv.server_port}/'
 elif CAS == 'panne':
-    env['ONDINE_MUSE_URL'] = 'http://127.0.0.1:47999/'
-    os.makedirs(H + '/.config/ondine'); open(H + '/.config/ondine/ondine.conf', 'w').write('[ias]\nliste=chatgpt, duck\n') # réglages d'avant les options d'onglet
+    env['BLOOP_MUSE_URL'] = 'http://127.0.0.1:47999/'
+    # Données d'Ondine, l'ancien nom de Bloop, avec des réglages d'avant les options d'onglet
+    os.makedirs(H + '/.config/ondine'); open(H + '/.config/ondine/ondine.conf', 'w').write('[ias]\nliste=chatgpt, duck\n')
+    os.makedirs(H + '/.local/share/ondine/QtWebEngine/muse'); open(H + '/.local/share/ondine/QtWebEngine/muse/temoin', 'w').write('x')
+    os.makedirs(H + '/.config/autostart'); open(H + '/.config/autostart/ondine.desktop', 'w').write('[Desktop Entry]\nExec=ondine\n')
 if CAS == 'navigateur':
     os.makedirs(H + '/.local/share/applications')
     open(H + '/.local/share/applications/faux.desktop', 'w').write(f'[Desktop Entry]\nName=Faux\nExec={T}/bin/faux-chrome --drapeau @@u %U @@\n[Desktop Action x]\nExec=autre\n')
@@ -38,14 +41,14 @@ if CAS == 'navigateur':
         open(f'{T}/bin/{n}', 'w').write('#!/bin/sh\n' + c + '\n'); os.chmod(f'{T}/bin/{n}', 0o755)
     env['PATH'] = T + '/bin:' + env['PATH']
 journal = open(f'{SORTIE}/{CAS}.log', 'w')
-def lancer(): return subprocess.Popen([BUILD + '/ondine'], env=env, stdout=journal, stderr=journal, cwd=H)
+def lancer(): return subprocess.Popen([BUILD + '/bloop'], env=env, stdout=journal, stderr=journal, cwd=H)
 app = lancer()
 
 def cmd(c, **k):
     s = socket.socket(socket.AF_UNIX); s.connect(SOCK)
     s.sendall((json.dumps({'commande': c, **k}) + '\n').encode()); time.sleep(.15); s.close()
 def hook(agent, ev, attendre=True, sid='x1', **k):
-    p = subprocess.Popen([BUILD + '/ondine-relais', agent, ev], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([BUILD + '/bloop-relais', agent, ev], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     p.stdin.write(json.dumps({'session_id': sid, 'cwd': H + '/projets/meteo', 'hook_event_name': ev, **k})); p.stdin.close()
     if attendre:
         p.wait(10); return p.stdout.read().strip()
@@ -101,9 +104,9 @@ try:
         a.kill(); a.wait(); time.sleep(.3); cmd('repondre', option='allow')
         ok('carte abandonnée retirée, la suivante prend sa place', 'allow' in finit(b))
         p = hook('claude', 'PermissionRequest', False, tool_name='Bash', tool_input={'command': 'x'}); time.sleep(.4)
-        cmd('quitter'); ok('Ondine quittée : aucune décision', finit(p) == '')
+        cmd('quitter'); ok('Bloop quittée : aucune décision', finit(p) == '')
         app.wait(5); t = time.time()
-        ok('Ondine absente : relais muet', hook('claude', 'PermissionRequest', tool_name='Bash') == '' and time.time() - t < .6)
+        ok('Bloop absente : relais muet', hook('claude', 'PermissionRequest', tool_name='Bash') == '' and time.time() - t < .6)
     elif CAS == 'config':
         os.makedirs(H + '/.claude'); fc = H + '/.claude/settings.json'
         orig = {'theme': 'dark', 'hooks': {'Stop': [{'hooks': [{'type': 'command', 'command': 'echo moi'}]}]}}
@@ -112,8 +115,8 @@ try:
         c = json.load(open(fc))
         ok('réglages existants gardés, sans doublon', c['theme'] == 'dark' and len(c['hooks']['Stop']) == 2 and len(c['hooks']['PreToolUse']) == 1, c)
         ok('délai d\'autorisation', c['hooks']['PermissionRequest'][0]['hooks'][0]['timeout'] == 120)
-        sv = os.listdir(H + '/Sauvegardes/ondine')
-        ok('sauvegarde fidèle', any(json.load(open(f'{H}/Sauvegardes/ondine/{x}')) == orig for x in sv), sv)
+        sv = os.listdir(H + '/Sauvegardes/bloop')
+        ok('sauvegarde fidèle', any(json.load(open(f'{H}/Sauvegardes/bloop/{x}')) == orig for x in sv), sv)
         cmd('suivi', agent='claude', oui=False); ok('désactivation : retour exact', json.load(open(fc)) == orig)
         open(fc, 'w').write('{ cassé'); cmd('suivi', agent='claude', oui=True)
         ok('JSON illisible laissé intact', open(fc).read() == '{ cassé')
@@ -134,7 +137,7 @@ try:
         cmd('dehors', site='claude', oui=True); photo('dehors')
         ok('vue web libérée', js('1', 2, 'claude') == ''); cmd('fenetre'); time.sleep(1)
         a = open(T + '/appels').read().strip() if os.path.exists(T + '/appels') else ''
-        ok('fenêtre du navigateur demandée', a == '--drapeau --app=' + env['ONDINE_CLAUDE_URL'], a)
+        ok('fenêtre du navigateur demandée', a == '--drapeau --app=' + env['BLOOP_CLAUDE_URL'], a)
         cmd('quitter'); app.wait(8); app = lancer(); time.sleep(2); cmd('ouvrir', page='claude')
         ok('choix conservé après redémarrage', js('1', 2, 'claude') == '')
         cmd('dehors', site='claude', oui=False); cmd('ouvrir', page='claude'); ok('retour dans l\'île', js('document.title', site='claude') == 'Local')
@@ -178,7 +181,7 @@ try:
             (x, y), (x2, _) = ou(de), ou(vers); souris('appuyer', x, y); time.sleep(attente)
             for i in range(1, 6): souris('glisser', x + (x2 + dx - x) * i / 5, y)
             photo('glisse'); souris('relacher', x2 + dx, y)
-        dossier = H + '/.local/share/ondine/QtWebEngine/'
+        dossier = H + '/.local/share/bloop/QtWebEngine/'
         for c in ('chatgpt', 'mistral'):
             cmd('ouvrir', page='autres'); cmd('autre', cle=c); cmd('valider')
             js(f"localStorage.setItem('k','{c}'), document.cookie='jeton={c}; max-age=99999', 1", site='ia-' + c)
@@ -245,6 +248,9 @@ try:
     elif CAS == 'panne':
         cmd('ouvrir', page='muse'); time.sleep(2); photo('panne')
         ok('anciens réglages repris', etat()['ias'] == 'muse,claude,chatgpt,duck', etat()['ias'])
+        ok("connexions d'Ondine reprises", os.path.exists(H + '/.local/share/bloop/QtWebEngine/muse/temoin') and not os.path.exists(H + '/.local/share/ondine'))
+        auto = H + '/.config/autostart/'
+        ok('lancement au démarrage repris', os.listdir(auto) == ['bloop.desktop'] and BUILD + '/bloop' in open(auto + 'bloop.desktop').read(), os.listdir(auto))
     elif CAS == 'site':
         cmd('ouvrir', page='muse'); time.sleep(9)
         r = js("location.host+'|'+document.querySelectorAll('input').length"); ok('muse.ai propose sa connexion', r.startswith('muse.ai|') and r[-1] != '0', r)

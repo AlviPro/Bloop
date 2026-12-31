@@ -1,5 +1,5 @@
 .pragma library
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 // Les IA proposées, et la palette des gouttes. Muse et Claude ont leurs propres pages dans Main.qml.
 
 // Clair, moyen, foncé. Le vert est réservé à l'onglet « Autres IA ».

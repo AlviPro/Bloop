@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 #pragma once
 #include <QObject>
 #include <QPointF>
@@ -36,6 +36,7 @@ public:
     Q_INVOKABLE QString session(const QString &nom) const;
     Q_INVOKABLE void oublierSession(const QString &nom);
     static void effacerSessions();
+    void reprendreOndine();
     Q_INVOKABLE QUrl adresseAutre(const QString &site) const;
     Q_INVOKABLE void setDehors(const QString &site, bool oui);
     Q_INVOKABLE void ouvrirFenetre(const QUrl &adresse);

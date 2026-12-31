@@ -1,9 +1,9 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 import QtQuick
 import QtQuick.Shapes
 import "Ias.js" as Ias
 
-// La goutte d'Ondine, à la couleur de l'IA dont il est question (palette dans Ias.js).
+// La goutte de Bloop, à la couleur de l'IA dont il est question (palette dans Ias.js).
 Item {
     id: g
     // dort | veille | pense | alerte | content

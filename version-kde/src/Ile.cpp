@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 #include "Ile.h"
 #include <KWindowEffects>
 #include <QClipboard>
@@ -130,7 +130,7 @@ static void effacer(const QString &session)
 
 QVariantMap Ile::navigateur() const
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     r.beginGroup("navigateur");
     QVariantMap m;
     for (const QString &k : r.childKeys())
@@ -140,7 +140,7 @@ QVariantMap Ile::navigateur() const
 
 QStringList Ile::ias() const
 {
-    const QSettings r("ondine", "ondine");
+    const QSettings r("bloop", "bloop");
     const QStringList l = r.value("onglets/liste").toStringList();
     // Avant, Muse et Claude étaient fixes et seules les IA ajoutées étaient enregistrées.
     return l.isEmpty() ? QStringList{"muse", "claude"} + r.value("ias/liste").toStringList() : l;
@@ -148,7 +148,7 @@ QStringList Ile::ias() const
 
 void Ile::setIas(const QStringList &l)
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     r.setValue("onglets/liste", l);
     r.sync();
     emit iasChange();
@@ -156,7 +156,7 @@ void Ile::setIas(const QStringList &l)
 
 void Ile::setDehors(const QString &site, bool oui)
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     r.setValue("navigateur/" + site, oui);
     r.sync();
     emit dehorsChange();
@@ -164,13 +164,13 @@ void Ile::setDehors(const QString &site, bool oui)
 
 QString Ile::session(const QString &nom) const
 {
-    const int n = QSettings("ondine", "ondine").value("sessions/" + nom, 1).toInt();
+    const int n = QSettings("bloop", "bloop").value("sessions/" + nom, 1).toInt();
     return n > 1 ? nom + '-' + QString::number(n) : nom;
 }
 
 void Ile::oublierSession(const QString &nom)
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     r.setValue("sessions-a-effacer", r.value("sessions-a-effacer").toStringList() << session(nom));
     r.setValue("sessions/" + nom, r.value("sessions/" + nom, 1).toInt() + 1);
     r.sync();
@@ -180,7 +180,7 @@ void Ile::oublierSession(const QString &nom)
 
 void Ile::effacerSessions()
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     for (const QString &s : r.value("sessions-a-effacer").toStringList())
         effacer(s);
     r.remove("sessions-a-effacer");
@@ -188,7 +188,7 @@ void Ile::effacerSessions()
 
 QPointF Ile::place() const
 {
-    const QSettings r("ondine", "ondine");
+    const QSettings r("bloop", "bloop");
     bool okX = false, okY = false;
     const double x = r.value("place/x", 0.5).toDouble(&okX), y = r.value("place/y", 0).toDouble(&okY);
     return okX && okY && qIsFinite(x) && qIsFinite(y) ? QPointF(qBound(0., x, 1.), qBound(0., y, 1.)) : QPointF(0.5, 0);
@@ -196,7 +196,7 @@ QPointF Ile::place() const
 
 void Ile::setPlace(const QPointF &p)
 {
-    QSettings r("ondine", "ondine");
+    QSettings r("bloop", "bloop");
     r.setValue("place/x", p.x());
     r.setValue("place/y", p.y());
     r.sync();
@@ -243,26 +243,45 @@ void Ile::ouvrirFenetre(const QUrl &adresse)
 // Les essais automatiques remplacent les sites par une page locale.
 static QUrl adresse(const char *variable, const char *site)
 {
-    if (qEnvironmentVariableIsSet("ONDINE_ESSAI") && qEnvironmentVariableIsSet(variable))
+    if (qEnvironmentVariableIsSet("BLOOP_ESSAI") && qEnvironmentVariableIsSet(variable))
         return QUrl(qEnvironmentVariable(variable));
     return QUrl(QString::fromLatin1(site));
 }
 
-QUrl Ile::adresseMuse() const { return adresse("ONDINE_MUSE_URL", "https://muse.ai/"); }
-QUrl Ile::adresseClaude() const { return adresse("ONDINE_CLAUDE_URL", "https://claude.ai/"); }
+QUrl Ile::adresseMuse() const { return adresse("BLOOP_MUSE_URL", "https://muse.ai/"); }
+QUrl Ile::adresseClaude() const { return adresse("BLOOP_CLAUDE_URL", "https://claude.ai/"); }
 
-QUrl Ile::adresseAutre(const QString &site) const { return adresse("ONDINE_AUTRE_URL", site.toLatin1().constData()); }
+QUrl Ile::adresseAutre(const QString &site) const { return adresse("BLOOP_AUTRE_URL", site.toLatin1().constData()); }
 
 void Ile::ecrireEssai(const QString &chemin, const QString &texte)
 {
     QFile f(chemin);
-    if (qEnvironmentVariableIsSet("ONDINE_ESSAI") && f.open(QIODevice::WriteOnly))
+    if (qEnvironmentVariableIsSet("BLOOP_ESSAI") && f.open(QIODevice::WriteOnly))
         f.write(texte.toUtf8());
 }
 
 static QString fichierAuto()
 {
-    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/ondine.desktop";
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/bloop.desktop";
+}
+
+// Bloop s'appelait Ondine : au premier démarrage, reprend ses réglages, ses connexions et son lancement automatique.
+void Ile::reprendreOndine()
+{
+    for (const auto lieu : {QStandardPaths::GenericConfigLocation, QStandardPaths::GenericDataLocation, QStandardPaths::GenericCacheLocation}) {
+        const QString racine = QStandardPaths::writableLocation(lieu);
+        if (!QFile::exists(racine + "/bloop") && QFile::exists(racine + "/ondine") && !QDir().rename(racine + "/ondine", racine + "/bloop"))
+            qWarning("Bloop : %s/ondine n'a pas pu être repris", qPrintable(racine));
+    }
+    const QString reglages = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/bloop/";
+    if (!QFile::exists(reglages + "bloop.conf"))
+        QFile::rename(reglages + "ondine.conf", reglages + "bloop.conf");
+    const QString ancienAuto = QFileInfo(fichierAuto()).path() + "/ondine.desktop";
+    if (QFile::exists(ancienAuto)) {
+        setDemarrageAuto(true);
+        if (demarrageAuto())
+            QFile::remove(ancienAuto);
+    }
 }
 
 bool Ile::demarrageAuto() const { return QFile::exists(fichierAuto()); }
@@ -275,7 +294,7 @@ void Ile::setDemarrageAuto(bool oui)
         QDir().mkpath(QFileInfo(fichierAuto()).path());
         QSaveFile f(fichierAuto());
         if (f.open(QIODevice::WriteOnly)) {
-            f.write("[Desktop Entry]\nType=Application\nName=Ondine\nIcon=ondine\nExec=\""
+            f.write("[Desktop Entry]\nType=Application\nName=Bloop\nIcon=bloop\nExec=\""
                     + QCoreApplication::applicationFilePath().toUtf8() + "\"\nX-KDE-autostart-phase=2\n");
             f.commit();
         }

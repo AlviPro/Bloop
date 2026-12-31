@@ -1,11 +1,11 @@
-# Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+# Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 [Desktop Entry]
 Type=Application
-Name=Ondine
+Name=Bloop
 GenericName=Compagnon IA
 Comment=Parle à Muse et garde un œil sur tes agents
-Exec=@CMAKE_INSTALL_PREFIX@/bin/ondine
-Icon=ondine
+Exec=@CMAKE_INSTALL_PREFIX@/bin/bloop
+Icon=bloop
 Terminal=false
 Categories=Utility;
 Keywords=IA;Muse;Claude;agent;
@@ -13,4 +13,4 @@ Actions=Basculer;
 
 [Desktop Action Basculer]
 Name=Afficher ou masquer
-Exec=@CMAKE_INSTALL_PREFIX@/bin/ondine basculer
+Exec=@CMAKE_INSTALL_PREFIX@/bin/bloop basculer

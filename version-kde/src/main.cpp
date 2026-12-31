@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 #include "Agents.h"
 #include "Commun.h"
 #include "Ile.h"
@@ -61,16 +61,16 @@ int main(int argc, char **argv)
         init();
 
     QApplication app(argc, argv);
-    app.setApplicationName("ondine");
-    app.setApplicationDisplayName("Ondine");
+    app.setApplicationName("bloop");
+    app.setApplicationDisplayName("Bloop");
     app.setApplicationVersion("0.1.0");
-    app.setDesktopFileName("ondine");
+    app.setDesktopFileName("bloop");
     app.setQuitOnLastWindowClosed(false);
-    app.setWindowIcon(QIcon(":/donnees/ondine.svg"));
+    app.setWindowIcon(QIcon(":/donnees/bloop.svg"));
 
     const QString mot = app.arguments().value(1);
     if (mot == "--help" || mot == "-h") {
-        std::puts("ondine [ouvrir|fermer|basculer|quitter]\nSans argument : démarre Ondine, ou l'ouvre si elle tourne déjà.");
+        std::puts("bloop [ouvrir|fermer|basculer|quitter]\nSans argument : démarre Bloop, ou l'ouvre si elle tourne déjà.");
         return 0;
     }
     {
@@ -88,11 +88,12 @@ int main(int argc, char **argv)
     Theme theme;
     Agents agents;
     Integrations integrations;
-    Ile::effacerSessions();
     Ile ile;
+    ile.reprendreOndine();
+    Ile::effacerSessions();
     QString erreur;
     if (!agents.ecouter(&erreur))
-        qWarning("Ondine : suivi des agents indisponible (%s)", qPrintable(erreur));
+        qWarning("Bloop : suivi des agents indisponible (%s)", qPrintable(erreur));
 
     QQuickStyle::setStyle("Basic");
     QQuickWindow::setDefaultAlphaBuffer(true);
@@ -104,7 +105,7 @@ int main(int argc, char **argv)
     c->setContextProperty("Agents", &agents);
     c->setContextProperty("Integrations", &integrations);
     c->setContextProperty("Ile", &ile);
-    moteur.loadFromModule("Ondine", "Main");
+    moteur.loadFromModule("Bloop", "Main");
     if (moteur.rootObjects().isEmpty())
         return 1;
     auto *fenetre = qobject_cast<QQuickWindow *>(moteur.rootObjects().first());
@@ -119,7 +120,7 @@ int main(int argc, char **argv)
             emit ile.demandeBascule();
         else if (q == "quitter")
             app.quit();
-        else if (qEnvironmentVariableIsSet("ONDINE_ESSAI")) { // pilotage par tests/essai.py
+        else if (qEnvironmentVariableIsSet("BLOOP_ESSAI")) { // pilotage par tests/essai.py
             if (q == "capture")
                 fenetre->grabWindow().save(o["chemin"].toString());
             else if (q == "js")
@@ -169,8 +170,8 @@ int main(int argc, char **argv)
     menu.addAction("Réglages", &ile, [&] { emit ile.demandeOuverture("reglages"); });
     menu.addSeparator();
     menu.addAction("Quitter", &app, &QApplication::quit);
-    QSystemTrayIcon plateau(QIcon::fromTheme("ondine", app.windowIcon()));
-    plateau.setToolTip("Ondine");
+    QSystemTrayIcon plateau(QIcon::fromTheme("bloop", app.windowIcon()));
+    plateau.setToolTip("Bloop");
     plateau.setContextMenu(&menu);
     QObject::connect(&plateau, &QSystemTrayIcon::activated, &ile, [&](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger)

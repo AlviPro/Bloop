@@ -65,7 +65,7 @@ Il faut [Node.js](https://nodejs.org) 22.12 ou plus récent.
 - `src/catalogue.js` : liste des IA ; ajoute une ligne pour en proposer une autre, avec une couleur de la palette (`TEINTES`, dans `interface.js`)
 - `src/interface/` : ce qui est dessiné dans l'île
 - `essais/essai.js` : essais de bout en bout, avec un profil jetable
-- `version-kde/` : la version d'origine, native et toujours appelée Ondine (C++/QML), réservée à KDE Plasma 6 sous Wayland
+- `version-kde/` : la version d'origine, native (C++/QML), réservée à KDE Plasma 6 sous Wayland
 
 Chaque système fabrique son propre installeur. `.github/workflows/installeurs.yml` le fait pour les trois :
 à la main depuis l'onglet *Actions*, ou en poussant une étiquette `v2.4.1`, ce qui publie aussi la version

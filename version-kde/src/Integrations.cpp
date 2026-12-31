@@ -1,4 +1,4 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 #include "Integrations.h"
 #include <QCoreApplication>
 #include <QDateTime>
@@ -15,12 +15,16 @@ QString Integrations::fichier(const QString &agent)
     return QDir::homePath() + '/' + '.' + agent + "/settings.json";
 }
 
-static bool aNous(const QJsonValue &hook) { return hook["command"].toString().contains("ondine-relais"); }
+static bool aNous(const QJsonValue &hook)
+{
+    const QString c = hook["command"].toString();
+    return c.contains("bloop-relais") || c.contains("ondine-relais"); // Ondine : l'ancien nom de Bloop
+}
 
 bool Integrations::installe(const QString &agent) const
 {
     QFile f(fichier(agent));
-    return f.open(QIODevice::ReadOnly) && f.readAll().contains("ondine-relais");
+    return f.open(QIODevice::ReadOnly) && f.readAll().contains("bloop-relais");
 }
 
 QJsonObject Integrations::sansNous(QJsonObject racine)
@@ -92,7 +96,7 @@ bool Integrations::basculer(const QString &agent, bool oui)
 
     racine = sansNous(racine);
     if (oui) {
-        const QString relais = QCoreApplication::applicationDirPath() + "/ondine-relais";
+        const QString relais = QCoreApplication::applicationDirPath() + "/bloop-relais";
         if (!QFileInfo(relais).isExecutable())
             return echec(tr("Relais introuvable : %1").arg(relais));
         static const QRegularExpression simple("^[\\w./-]+$");
@@ -116,7 +120,7 @@ bool Integrations::basculer(const QString &agent, bool oui)
 
     QString copie;
     if (existait) {
-        const QString dossier = QDir::homePath() + "/Sauvegardes/ondine";
+        const QString dossier = QDir::homePath() + "/Sauvegardes/bloop";
         copie = dossier + '/' + agent + "-settings-" + QDateTime::currentDateTime().toString("yyyy-MM-dd-HHmmss-zzz") + ".json";
         if (!QDir().mkpath(dossier) || !QFile::copy(chemin, copie))
             return echec(tr("Sauvegarde impossible : je n'ai rien modifié."));

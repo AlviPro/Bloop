@@ -1,8 +1,8 @@
-// Ondine — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Ondine
+// Bloop — © 2026 AlviPro — licence MIT — https://github.com/AlviPro/Bloop
 import QtQuick
 import QtWebEngine
 
-// Chaque site a son profil : les connexions, conservées dans ~/.local/share/ondine, ne se mélangent pas.
+// Chaque site a son profil : les connexions, conservées dans ~/.local/share/bloop, ne se mélangent pas.
 Item {
     id: p
     property string cle
